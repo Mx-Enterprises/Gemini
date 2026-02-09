@@ -1,6 +1,6 @@
 
-import React, { useState } from 'react';
-import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus, ImagePlus, Upload } from 'lucide-react';
 import { FileSystemItem } from '../types';
 
 interface FileExplorerProps {
@@ -10,6 +10,7 @@ interface FileExplorerProps {
   onCreateItem: (type: 'file' | 'folder', parentId: string | null) => void;
   onDeleteItem: (id: string) => void;
   onRenameItem: (id: string, newName: string) => void;
+  onUploadAsset: (name: string, content: string, parentId: string | null) => void;
 }
 
 const FileExplorer: React.FC<FileExplorerProps> = ({
@@ -19,10 +20,13 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
   onCreateItem,
   onDeleteItem,
   onRenameItem,
+  onUploadAsset
 }) => {
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(['root']));
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(['root', 'f1']));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [currentUploadParent, setCurrentUploadParent] = useState<string | null>(null);
 
   const toggleFolder = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -45,10 +49,25 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
     setEditingId(null);
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        onUploadAsset(file.name, reader.result as string, currentUploadParent);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const triggerUpload = (parentId: string | null) => {
+    setCurrentUploadParent(parentId);
+    fileInputRef.current?.click();
+  };
+
   const renderTree = (parentId: string | null, level: number = 0) => {
     const children = items.filter(item => item.parentId === parentId);
     
-    // Sort: Folders first, then alphabetically
     const sorted = [...children].sort((a, b) => {
       if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
       return a.name.localeCompare(b.name);
@@ -57,6 +76,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
     return sorted.map(item => {
       const isExpanded = expandedFolders.has(item.id);
       const isEditing = editingId === item.id;
+      const isImage = /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(item.name);
 
       return (
         <div key={item.id} className="select-none">
@@ -64,7 +84,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
             onClick={() => item.type === 'file' ? onSelectFile(item.id) : null}
             className={`group flex items-center gap-1.5 py-1 px-2 cursor-pointer transition-colors border-l-2 hover:bg-[#2a2d2e] ${
               activeFileId === item.id && item.type === 'file' 
-                ? 'bg-[#37373d] text-white border-blue-500' 
+                ? 'bg-[#37373d] text-white border-blue-500 font-medium' 
                 : 'border-transparent text-[#858585]'
             }`}
             style={{ paddingLeft: `${level * 12 + 8}px` }}
@@ -79,6 +99,8 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 
             {item.type === 'folder' ? (
               isExpanded ? <FolderOpen size={16} className="text-blue-300" /> : <Folder size={16} className="text-blue-400" />
+            ) : isImage ? (
+              <ImagePlus size={16} className="text-emerald-400" />
             ) : (
               <FileCode size={16} className={item.name.endsWith('.tsx') ? 'text-blue-400' : 'text-yellow-400'} />
             )}
@@ -93,7 +115,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                 className="bg-[#3c3c3c] text-white text-xs px-1 rounded outline-none border border-blue-500 w-full"
               />
             ) : (
-              <span className="text-xs font-mono truncate flex-grow">{item.name}</span>
+              <span className="text-[11px] font-mono truncate flex-grow">{item.name}</span>
             )}
 
             {!isEditing && (
@@ -102,6 +124,9 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                   <>
                     <button onClick={(e) => { e.stopPropagation(); onCreateItem('file', item.id); }} className="hover:text-white" title="New File">
                       <FilePlus size={12} />
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); triggerUpload(item.id); }} className="hover:text-white" title="Upload Asset to Folder">
+                      <Upload size={12} />
                     </button>
                     <button onClick={(e) => { e.stopPropagation(); onCreateItem('folder', item.id); }} className="hover:text-white" title="New Folder">
                       <FolderPlus size={12} />
@@ -128,16 +153,19 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-[#252526]">
       <div className="flex items-center justify-between p-4 pb-2">
         <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] flex items-center gap-2">
           EXPLORER
         </h3>
-        <div className="flex gap-1">
-          <button onClick={() => onCreateItem('file', null)} className="p-1 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New File at Root">
+        <div className="flex gap-0.5">
+          <button onClick={() => onCreateItem('file', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New File">
             <FilePlus size={14} />
           </button>
-          <button onClick={() => onCreateItem('folder', null)} className="p-1 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New Folder at Root">
+          <button onClick={() => triggerUpload(null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="Upload Image/Asset">
+            <Upload size={14} />
+          </button>
+          <button onClick={() => onCreateItem('folder', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New Folder">
             <FolderPlus size={14} />
           </button>
         </div>
@@ -145,6 +173,13 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
       <div className="flex-grow overflow-y-auto custom-scrollbar py-2">
         {renderTree(null)}
       </div>
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        className="hidden" 
+        accept="image/*" 
+      />
     </div>
   );
 };

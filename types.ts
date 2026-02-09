@@ -54,6 +54,14 @@ export interface TerminalTask {
   progress?: number;
 }
 
+export interface TerminalInstance {
+  id: string;
+  name: string;
+  history: string[];
+  input: string;
+  isSplit?: boolean;
+}
+
 export interface MemoryFragment {
   id: string;
   category: 'preference' | 'architecture' | 'standard' | 'goal';

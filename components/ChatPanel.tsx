@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History } from 'lucide-react';
+import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History, Download, Copy, Check, ChevronRight } from 'lucide-react';
 import { geminiService, playPCM } from '../services/geminiService';
 import { memoryService } from '../services/memoryService';
 import { Message, File, ChatPersona } from '../types';
@@ -10,31 +10,62 @@ import remarkGfm from 'remark-gfm';
 interface ChatPanelProps {
   projectFiles: File[];
   onApplyCode: (code: string) => void;
+  messages: Message[];
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  persona: ChatPersona;
+  setPersona: (p: ChatPersona) => void;
+  mode: 'normal' | 'search' | 'fast';
+  setMode: (m: 'normal' | 'search' | 'fast') => void;
+  isThinking: boolean;
+  setIsThinking: (t: boolean) => void;
+  input: string;
+  setInput: (i: string) => void;
 }
 
-const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
-  const [messages, setMessages] = useState<Message[]>(() => memoryService.getChatHistory());
-  const [input, setInput] = useState('');
+const ChatPanel: React.FC<ChatPanelProps> = ({ 
+  projectFiles, 
+  onApplyCode, 
+  messages, 
+  setMessages,
+  persona,
+  setPersona,
+  mode,
+  setMode,
+  isThinking,
+  setIsThinking,
+  input,
+  setInput
+}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [mode, setMode] = useState<'normal' | 'search' | 'fast'>('normal');
-  const [persona, setPersona] = useState<ChatPersona>('engineer');
   const [showThought, setShowThought] = useState<Record<string, boolean>>({});
-  const [isThinking, setIsThinking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [attachedMedia, setAttachedMedia] = useState<{ data: string; mimeType: string; name: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showPersonaMenu, setShowPersonaMenu] = useState(false);
+  
   const scrollRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const personaMenuRef = useRef<HTMLDivElement>(null);
 
-  // Auto-save messages whenever they change
   useEffect(() => {
-    memoryService.saveChatHistory(messages);
     if (scrollRef.current && !searchQuery) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, searchQuery]);
+
+  // Close persona menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (personaMenuRef.current && !personaMenuRef.current.contains(event.target as Node)) {
+        setShowPersonaMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleSend = async () => {
     if ((!input.trim() && !attachedMedia) || loading) return;
@@ -171,15 +202,55 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
     }
   };
 
+  const handleCopy = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleDownloadMessage = (content: string, id: string) => {
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gemini-synapse-${id}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadCode = (code: string, language: string) => {
+    const extensions: Record<string, string> = {
+      typescript: 'tsx',
+      javascript: 'jsx',
+      python: 'py',
+      css: 'css',
+      html: 'html',
+      json: 'json',
+      markdown: 'md',
+      rust: 'rs',
+      cpp: 'cpp'
+    };
+    const ext = extensions[language.toLowerCase()] || 'txt';
+    const blob = new Blob([code], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `neural-source.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const toggleThought = (id: string) => {
     setShowThought(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Fixed: Added explicit Message type to resetMsg to avoid 'role' string literal inference error.
   const handleClearHistory = () => {
     const resetMsg: Message = { id: '1', role: 'assistant', content: 'Context reset. Awaiting instructions.', persona: 'engineer' as ChatPersona };
     setMessages([resetMsg]);
-    memoryService.saveChatHistory([resetMsg]);
   };
 
   const filteredMessages = useMemo(() => {
@@ -188,24 +259,26 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
     return messages.filter(m => m.content.toLowerCase().includes(query));
   }, [messages, searchQuery]);
 
-  const team: { id: ChatPersona; icon: any; label: string; color: string }[] = [
-    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400' },
-    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400' },
-    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400' },
-    { id: 'tester', icon: <Beaker size={14} />, label: 'QA Lead', color: 'text-amber-400' },
-    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400' },
-    { id: 'security', icon: <HardHat size={14} />, label: 'Security', color: 'text-red-400' },
-    { id: 'hacker', icon: <Terminal size={14} />, label: 'Hacker', color: 'text-purple-400' },
-    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400' },
+  const team: { id: ChatPersona; icon: any; label: string; color: string; desc: string }[] = [
+    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400', desc: 'Raw architectural power & logic' },
+    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400', desc: 'Design patterns & scalability' },
+    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400', desc: 'UI/UX & aesthetic consistency' },
+    { id: 'tester', icon: <Beaker size={14} />, label: 'QA Lead', color: 'text-amber-400', desc: 'Test coverage & edge cases' },
+    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400', desc: 'Infrastructure & deployment' },
+    { id: 'security', icon: <HardHat size={14} />, label: 'Security', color: 'text-red-400', desc: 'Hardened zero-trust posture' },
+    { id: 'hacker', icon: <Terminal size={14} />, label: 'Hacker', color: 'text-purple-400', desc: 'Terse, high-speed optimization' },
+    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400', desc: 'User stories & documentation' },
   ];
 
   const getAgentColor = (p?: ChatPersona) => {
     return team.find(t => t.id === p)?.color || 'text-[#858585]';
   };
 
+  const activePersonaData = team.find(t => t.id === persona) || team[0];
+
   return (
     <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-md shadow-2xl">
-      <div className="p-3 border-b border-[#333] bg-[#1e1e1e] flex flex-col gap-3">
+      <div className="p-3 border-b border-[#333] bg-[#1e1e1e] flex flex-col gap-3 select-none">
         <div className="flex justify-between items-center">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#969696] flex items-center gap-2">
             <Sparkles size={14} className="text-blue-400" /> NEURAL TEAM DOCK
@@ -270,14 +343,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
 
       <div ref={scrollRef} className="flex-grow overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar bg-[#1e1e1e]/50">
         {filteredMessages.length === 0 && searchQuery && (
-          <div className="h-full flex flex-col items-center justify-center text-[#858585] opacity-50 space-y-2 py-20">
+          <div className="h-full flex flex-col items-center justify-center text-[#858585] opacity-50 space-y-2 py-20 select-none">
             <Search size={32} />
             <span className="text-xs font-mono uppercase tracking-widest">No matching synapses found</span>
           </div>
         )}
         {filteredMessages.map((msg) => (
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-            <div className={`flex items-center gap-2 mb-1 px-1 text-[9px] font-bold tracking-widest uppercase ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+            <div className={`flex items-center gap-2 mb-1 px-1 text-[9px] font-bold tracking-widest uppercase select-none ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
               {msg.role === 'user' ? (
                 <span className="text-blue-500">USER</span>
               ) : (
@@ -290,13 +363,21 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
             </div>
             
             {msg.imageUrl && (
-              <div className="mb-2 max-w-[80%] rounded-lg overflow-hidden border border-[#333]">
+              <div className="mb-2 max-w-[80%] rounded-lg overflow-hidden border border-[#333] relative group/img">
                 <img src={msg.imageUrl} alt="User Attachment" className="w-full h-auto object-cover" />
+                <a 
+                  href={msg.imageUrl} 
+                  download={`attachment-${msg.id}.png`}
+                  className="absolute bottom-2 right-2 p-1.5 bg-black/60 hover:bg-blue-500 text-white rounded-full opacity-0 group-hover/img:opacity-100 transition-all shadow-lg"
+                  title="Download Image"
+                >
+                  <Download size={12} />
+                </a>
               </div>
             )}
 
             {msg.thought && (
-              <div className="mb-2 w-full max-w-[90%]">
+              <div className="mb-2 w-full max-w-[90%] select-none">
                  <button 
                   onClick={() => toggleThought(msg.id)}
                   className="flex items-center gap-2 text-[9px] text-[#858585] hover:text-[#cccccc] mb-1 bg-[#2d2d30] px-2 py-1 rounded-sm border border-[#333]"
@@ -305,7 +386,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
                    NEURAL TRACE (PRO REASONING)
                  </button>
                  {showThought[msg.id] && (
-                   <div className="text-[10px] text-[#858585] italic bg-[#151515] p-3 rounded border border-[#333] whitespace-pre-wrap font-mono leading-relaxed border-l-2 border-l-indigo-500/50 shadow-inner">
+                   <div className="text-[10px] text-[#858585] italic bg-[#151515] p-3 rounded border border-[#333] whitespace-pre-wrap font-mono leading-relaxed border-l-2 border-l-indigo-500/50 shadow-inner select-text">
                      {msg.thought}
                    </div>
                  )}
@@ -317,38 +398,76 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
                 ? 'bg-[#007acc] text-white shadow-xl shadow-blue-500/10 rounded-tr-none' 
                 : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none'
             }`}>
-              {msg.role === 'assistant' && (
+              <div className="absolute -right-8 top-0 flex flex-col gap-1 opacity-0 group-hover/msg:opacity-100 transition-all select-none">
+                {msg.role === 'assistant' && (
+                  <>
+                    <button 
+                      onClick={() => handleSpeak(msg)}
+                      disabled={!!speakingId}
+                      className={`p-1.5 rounded-full transition-all hover:bg-[#333] ${speakingId === msg.id ? 'text-pink-400 opacity-100' : 'text-[#858585]'}`}
+                      title="Generate Speech (Gemini 2.5 Flash TTS)"
+                    >
+                      {speakingId === msg.id ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />}
+                    </button>
+                    <button 
+                      onClick={() => handleDownloadMessage(msg.content, msg.id)}
+                      className="p-1.5 rounded-full transition-all hover:bg-[#333] text-[#858585] hover:text-white"
+                      title="Download Synapse (.md)"
+                    >
+                      <Download size={14} />
+                    </button>
+                  </>
+                )}
                 <button 
-                  onClick={() => handleSpeak(msg)}
-                  disabled={!!speakingId}
-                  className={`absolute -right-8 top-0 p-1.5 rounded-full transition-all hover:bg-[#333] opacity-0 group-hover/msg:opacity-100 ${speakingId === msg.id ? 'text-pink-400 opacity-100' : 'text-[#858585]'}`}
-                  title="Generate Speech (Gemini 2.5 Flash TTS)"
+                  onClick={() => handleCopy(msg.content, msg.id)}
+                  className={`p-1.5 rounded-full transition-all hover:bg-[#333] ${copiedId === msg.id ? 'text-green-500' : 'text-[#858585]'}`}
+                  title="Copy Message"
                 >
-                  {speakingId === msg.id ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />}
+                  {copiedId === msg.id ? <Check size={14} /> : <Copy size={14} />}
                 </button>
-              )}
-              <div className="font-sans break-words prose prose-invert prose-sm max-w-none">
+              </div>
+
+              <div className="font-sans break-words prose prose-invert prose-sm max-w-none text-[12px] leading-relaxed select-text">
                 <ReactMarkdown 
                   remarkPlugins={[remarkGfm]}
                   components={{
                     code({ node, inline, className, children, ...props }: any) {
                       const match = /language-(\w+)/.exec(className || '');
+                      const language = match ? match[1] : 'text';
                       const codeValue = String(children).replace(/\n$/, '');
+                      const isCodeCopied = copiedId === `code-${codeValue.substring(0, 10)}`;
+                      
                       return !inline ? (
                         <div className="rounded-lg overflow-hidden my-4 border border-[#444] bg-[#1e1e1e] group/code shadow-2xl">
-                          <div className="bg-[#2d2d30] px-3 py-2 text-[9px] text-[#858585] border-b border-[#333] flex justify-between items-center font-bold tracking-widest">
+                          <div className="bg-[#2d2d30] px-3 py-2 text-[9px] text-[#858585] border-b border-[#333] flex justify-between items-center font-bold tracking-widest select-none">
                             <span className="flex items-center gap-2">
                               <div className="w-2 h-2 rounded-full bg-blue-500" />
-                              {match ? match[1].toUpperCase() : 'SOURCE'}
+                              {language.toUpperCase()}
                             </span>
-                            <button 
-                              onClick={() => onApplyCode(codeValue)}
-                              className="bg-[#007acc] hover:bg-blue-500 text-white px-3 py-1 rounded transition-all flex items-center gap-2 text-[9px] shadow-lg"
-                            >
-                              <ArrowRight size={10} /> PATCH SYSTEM
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button 
+                                onClick={() => handleDownloadCode(codeValue, language)}
+                                className="px-2 py-1 rounded transition-all flex items-center gap-1.5 text-[9px] bg-[#1e1e1e] hover:bg-[#333] text-[#858585] hover:text-white border border-[#444]"
+                                title="Download as File"
+                              >
+                                <Download size={10} />
+                              </button>
+                              <button 
+                                onClick={() => handleCopy(codeValue, `code-${codeValue.substring(0, 10)}`)}
+                                className={`px-3 py-1 rounded transition-all flex items-center gap-2 text-[9px] shadow-lg border border-[#444] ${isCodeCopied ? 'bg-green-600 text-white border-green-500' : 'bg-[#1e1e1e] hover:bg-[#333] text-[#cccccc]'}`}
+                              >
+                                {isCodeCopied ? <Check size={10} /> : <Copy size={10} />}
+                                {isCodeCopied ? 'COPIED' : 'COPY'}
+                              </button>
+                              <button 
+                                onClick={() => onApplyCode(codeValue)}
+                                className="bg-[#007acc] hover:bg-blue-500 text-white px-3 py-1 rounded transition-all flex items-center gap-2 text-[9px] shadow-lg"
+                              >
+                                <ArrowRight size={10} /> PATCH SYSTEM
+                              </button>
+                            </div>
                           </div>
-                          <div className="p-4 overflow-x-auto custom-scrollbar">
+                          <div className="p-4 overflow-x-auto custom-scrollbar select-text">
                             <code className={`${className} font-mono text-[12px] leading-relaxed`} {...props}>
                               {children}
                             </code>
@@ -366,7 +485,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
                 </ReactMarkdown>
               </div>
               {msg.groundingUrls && msg.groundingUrls.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-[#333] space-y-2">
+                <div className="mt-4 pt-3 border-t border-[#333] space-y-2 select-none">
                   <p className="text-[9px] font-bold text-[#858585] uppercase tracking-tighter flex items-center gap-1">
                     <Globe size={10} /> Knowledge Sources
                   </p>
@@ -390,7 +509,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
         ))}
       </div>
 
-      <div className="p-4 bg-[#1e1e1e] border-t border-[#333] shadow-2xl">
+      <div className="p-4 bg-[#1e1e1e] border-t border-[#333] shadow-2xl select-none">
         <div className="flex gap-1 mb-3 bg-[#252526] p-1 rounded-lg border border-[#333]">
           <button onClick={() => setMode('normal')} className={`flex-1 py-1.5 text-[9px] font-bold rounded-md transition-all flex items-center justify-center gap-1.5 ${mode === 'normal' ? 'bg-[#37373d] text-white border border-[#444]' : 'text-[#858585] hover:text-white'}`}>
             <Sparkles size={10} /> PRO
@@ -415,37 +534,81 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
           </div>
         )}
 
-        <div className="relative group">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-            placeholder={`Instruct ${persona.toUpperCase()} Agent...`}
-            className="w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-12 pb-10 text-sm outline-none focus:ring-1 focus:ring-[#007acc] resize-none min-h-[100px] shadow-inner border border-[#333] transition-all group-focus-within:border-[#444]"
-          />
-          <div className="absolute left-3 bottom-3 flex items-center gap-2">
-             <button 
-              onClick={() => fileInputRef.current?.click()}
-              className="p-1.5 text-[#858585] hover:text-white transition-colors"
-              title="Attach Image/Video for Analysis (Gemini 3 Pro)"
-            >
-              <Paperclip size={16} />
-            </button>
+        <div className="relative group flex flex-col gap-2">
+          {/* Persona Swapper Dropdown */}
+          <div className="flex items-center gap-2 relative" ref={personaMenuRef}>
             <button 
-              onClick={isRecording ? stopVoiceInput : startVoiceInput}
-              className={`p-1.5 transition-colors ${isRecording ? 'text-red-500 animate-pulse' : 'text-[#858585] hover:text-white'}`}
-              title="Voice Input (Gemini 3 Flash Transcription)"
+              onClick={() => setShowPersonaMenu(!showPersonaMenu)}
+              className="flex items-center gap-2 px-3 py-1.5 bg-[#2d2d30] hover:bg-[#3c3c3c] border border-[#333] rounded-md transition-all text-[10px] font-bold group/persona shadow-sm"
+              title="Change Neural Persona"
             >
-              {isRecording ? <MicOff size={16} /> : <Mic size={16} />}
+              <span className={activePersonaData.color}>{activePersonaData.icon}</span>
+              <span className="text-[#cccccc] uppercase tracking-wider">{activePersonaData.label}</span>
+              <ChevronUp size={12} className={`text-[#858585] transition-transform ${showPersonaMenu ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showPersonaMenu && (
+              <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#252526] border border-[#333] rounded-lg shadow-2xl z-[60] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+                <div className="p-2 border-b border-[#333] bg-[#1e1e1e]">
+                  <p className="text-[9px] font-bold text-[#858585] uppercase tracking-widest">Select Neural Agent</p>
+                </div>
+                <div className="max-h-60 overflow-y-auto custom-scrollbar">
+                  {team.map((agent) => (
+                    <button
+                      key={agent.id}
+                      onClick={() => {
+                        setPersona(agent.id);
+                        setShowPersonaMenu(false);
+                      }}
+                      className={`w-full flex items-center gap-3 p-2.5 hover:bg-[#37373d] transition-colors text-left group ${persona === agent.id ? 'bg-[#37373d]/50' : ''}`}
+                    >
+                      <div className={`p-1.5 rounded bg-black/20 ${agent.color}`}>
+                        {agent.icon}
+                      </div>
+                      <div className="flex-grow">
+                        <div className={`text-[10px] font-bold uppercase tracking-tight ${persona === agent.id ? 'text-white' : 'text-[#cccccc]'}`}>{agent.label}</div>
+                        <div className="text-[9px] text-[#858585] leading-tight mt-0.5">{agent.desc}</div>
+                      </div>
+                      {persona === agent.id && <Check size={12} className="text-emerald-500" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
+              placeholder={`Instruct ${persona.toUpperCase()} Agent...`}
+              className="w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-12 pb-10 text-sm outline-none focus:ring-1 focus:ring-[#007acc] resize-none min-h-[100px] shadow-inner border border-[#333] transition-all group-focus-within:border-[#444] select-text"
+            />
+            <div className="absolute left-3 bottom-3 flex items-center gap-2">
+               <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="p-1.5 text-[#858585] hover:text-white transition-colors"
+                title="Attach Image/Video for Analysis (Gemini 3 Pro)"
+              >
+                <Paperclip size={16} />
+              </button>
+              <button 
+                onClick={isRecording ? stopVoiceInput : startVoiceInput}
+                className={`p-1.5 transition-colors ${isRecording ? 'text-red-500 animate-pulse' : 'text-[#858585] hover:text-white'}`}
+                title="Voice Input (Gemini 3 Flash Transcription)"
+              >
+                {isRecording ? <MicOff size={16} /> : <Mic size={16} />}
+              </button>
+            </div>
+            <button 
+              onClick={handleSend} 
+              disabled={loading || (!input.trim() && !attachedMedia)} 
+              className="absolute right-3 bottom-3 p-2 bg-[#007acc] text-white rounded-lg hover:bg-blue-500 disabled:opacity-20 disabled:grayscale transition-all shadow-lg"
+            >
+              {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </button>
           </div>
-          <button 
-            onClick={handleSend} 
-            disabled={loading || (!input.trim() && !attachedMedia)} 
-            className="absolute right-3 bottom-3 p-2 bg-[#007acc] text-white rounded-lg hover:bg-blue-500 disabled:opacity-20 disabled:grayscale transition-all shadow-lg"
-          >
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-          </button>
           <input 
             type="file" 
             ref={fileInputRef} 

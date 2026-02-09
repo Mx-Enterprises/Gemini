@@ -10,7 +10,8 @@ import FileExplorer from './components/FileExplorer';
 import SearchPanel from './components/SearchPanel';
 import Terminal from './components/Terminal';
 import DistributionPanel from './components/DistributionPanel';
-import { SidebarTab, FileSystemItem, File, RemoteCursor } from './types';
+import ImageViewer from './components/ImageViewer';
+import { SidebarTab, FileSystemItem, File, RemoteCursor, Message, ChatPersona } from './types';
 import { Terminal as TermIcon, Brain, RefreshCw, Activity, Zap, Users, Share2, Circle, Sparkles, Smartphone, Monitor, Wifi } from 'lucide-react';
 import { geminiService } from './services/geminiService';
 import { memoryService } from './services/memoryService';
@@ -57,6 +58,13 @@ const App: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isMobileSimulated, setIsMobileSimulated] = useState(false);
   
+  // Persistent Chat State
+  const [chatMessages, setChatMessages] = useState<Message[]>(() => memoryService.getChatHistory());
+  const [chatPersona, setChatPersona] = useState<ChatPersona>('engineer');
+  const [chatMode, setChatMode] = useState<'normal' | 'search' | 'fast'>('normal');
+  const [chatIsThinking, setChatIsThinking] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  
   const [hasKey, setHasKey] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -70,6 +78,11 @@ const App: React.FC = () => {
     };
     checkKey();
   }, []);
+
+  // Save chat history whenever messages change
+  useEffect(() => {
+    memoryService.saveChatHistory(chatMessages);
+  }, [chatMessages]);
 
   const handleSelectKey = async () => {
     if ((window as any).aistudio && (window as any).aistudio.openSelectKey) {
@@ -149,6 +162,18 @@ const App: React.FC = () => {
     if (type === 'file') setActiveFileId(newItem.id);
   };
 
+  const handleUploadAsset = (name: string, content: string, parentId: string | null) => {
+    const newItem: FileSystemItem = {
+      id: Math.random().toString(36).substr(2, 9),
+      name,
+      type: 'file',
+      parentId,
+      content
+    };
+    setFileSystem(prev => [...prev, newItem]);
+    setActiveFileId(newItem.id);
+  };
+
   const handleDeleteItem = (id: string) => {
     const toDelete = new Set([id]);
     const findChildren = (pid: string) => {
@@ -189,6 +214,8 @@ const App: React.FC = () => {
     }
   };
 
+  const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
+
   if (hasKey === false) {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1e1e1e] text-white p-8 text-center">
@@ -218,9 +245,9 @@ const App: React.FC = () => {
   }
 
   const MainApp = (
-    <div className={`h-full w-full flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden select-none`}>
+    <div className={`h-full w-full flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden`}>
       {/* Neural Title Bar */}
-      <div className="h-9 bg-[#252526] flex items-center justify-between px-4 text-[11px] font-medium border-b border-[#1a1a1a] z-40">
+      <div className="h-9 bg-[#252526] flex items-center justify-between px-4 text-[11px] font-medium border-b border-[#1a1a1a] z-40 select-none">
         <div className="flex items-center gap-3">
           <div className="bg-[#007acc] px-2 py-0.5 rounded-sm text-white font-black text-[10px] tracking-tighter shadow-[0_0_12px_rgba(0,122,204,0.4)]">GEMINI STUDIO</div>
           <span className="opacity-40 tracking-[0.3em] font-bold text-[9px] font-mono hidden sm:block">KERNEL v3.1</span>
@@ -246,7 +273,7 @@ const App: React.FC = () => {
       <div className="flex-grow flex overflow-hidden">
         <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        <div className="w-[280px] h-full bg-[#252526] flex flex-col border-r border-[#1a1a1a] overflow-hidden panel-transition">
+        <div className="w-[280px] h-full bg-[#252526] flex flex-col border-r border-[#1a1a1a] overflow-hidden panel-transition select-none">
           {activeTab === 'explorer' && (
             <FileExplorer 
               items={fileSystem}
@@ -255,6 +282,7 @@ const App: React.FC = () => {
               onCreateItem={handleCreateItem}
               onDeleteItem={handleDeleteItem}
               onRenameItem={handleRenameItem}
+              onUploadAsset={handleUploadAsset}
             />
           )}
           {activeTab === 'search' && (
@@ -271,15 +299,23 @@ const App: React.FC = () => {
         <div className="flex-grow flex flex-col overflow-hidden bg-[#1e1e1e]">
           <div className="flex-grow relative overflow-hidden flex flex-col">
             {currentFileItem ? (
-              <Editor 
-                content={currentFileItem.content || ''} 
-                onChange={updateFileContent}
-                fileName={currentFileItem.name}
-                fileId={currentFileItem.id}
-                remoteCursors={isCollabActive ? remoteCursors.filter(c => c.fileId === currentFileItem.id) : []}
-              />
+              isImageFile ? (
+                <ImageViewer 
+                  content={currentFileItem.content || ''} 
+                  fileName={currentFileItem.name} 
+                  onClose={() => setActiveFileId(null)}
+                />
+              ) : (
+                <Editor 
+                  content={currentFileItem.content || ''} 
+                  onChange={updateFileContent}
+                  fileName={currentFileItem.name}
+                  fileId={currentFileItem.id}
+                  remoteCursors={isCollabActive ? remoteCursors.filter(c => c.fileId === currentFileItem.id) : []}
+                />
+              )
             ) : (
-              <div className="flex-grow flex flex-col items-center justify-center bg-[#1e1e1e] text-[#444] font-mono text-center">
+              <div className="flex-grow flex flex-col items-center justify-center bg-[#1e1e1e] text-[#444] font-mono text-center select-none">
                 <Sparkles size={48} className="mb-4 opacity-10" />
                 <div className="uppercase tracking-[0.5em] text-xs">Awaiting Neural Link</div>
                 <div className="text-[10px] mt-2 opacity-30 italic">Select a file from the explorer to begin synthesis.</div>
@@ -296,14 +332,29 @@ const App: React.FC = () => {
 
         {!isMobileSimulated && (activeTab === 'ai' || activeTab === 'image') && (
           <div className="flex h-full border-l border-[#1a1a1a] w-[400px] neural-glow z-20 panel-transition">
-             {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} />}
+             {activeTab === 'ai' && (
+               <ChatPanel 
+                 projectFiles={projectFiles} 
+                 onApplyCode={handleApplyCode} 
+                 messages={chatMessages}
+                 setMessages={setChatMessages}
+                 persona={chatPersona}
+                 setPersona={setChatPersona}
+                 mode={chatMode}
+                 setMode={setChatMode}
+                 isThinking={chatIsThinking}
+                 setIsThinking={setChatIsThinking}
+                 input={chatInput}
+                 setInput={setChatInput}
+               />
+             )}
              {activeTab === 'image' && <ImageEditorPanel />}
           </div>
         )}
       </div>
 
       {/* Status Bar */}
-      <div className="h-6 flex items-center justify-between px-3 text-[10px] status-bar-blur text-white/90 z-50">
+      <div className="h-6 flex items-center justify-between px-3 text-[10px] status-bar-blur text-white/90 z-50 select-none">
         <div className="flex items-center gap-1">
           <button 
             onClick={() => setIsTerminalOpen(!isTerminalOpen)} 
@@ -331,7 +382,7 @@ const App: React.FC = () => {
         <div className="flex items-center gap-4">
           <div className="hidden sm:flex items-center gap-3 opacity-80">
             <span className="font-mono tracking-tight">UTF-8</span>
-            <span className="font-mono tracking-tight">TypeScript JSX</span>
+            <span className="font-mono tracking-tight">{isImageFile ? 'Image Binary' : 'TypeScript JSX'}</span>
           </div>
           <div className="flex items-center gap-2 font-black font-mono">
             <div className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_white] animate-pulse" />
