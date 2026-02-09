@@ -1,7 +1,8 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit } from 'lucide-react';
+import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History } from 'lucide-react';
 import { geminiService, playPCM } from '../services/geminiService';
+import { memoryService } from '../services/memoryService';
 import { Message, File, ChatPersona } from '../types';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -12,9 +13,7 @@ interface ChatPanelProps {
 }
 
 const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
-  const [messages, setMessages] = useState<Message[]>([
-    { id: '1', role: 'assistant', content: 'Neural Project Context synchronized. Select a specialized agent to begin.', type: 'text', persona: 'engineer' }
-  ]);
+  const [messages, setMessages] = useState<Message[]>(() => memoryService.getChatHistory());
   const [input, setInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,7 +28,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Auto-save messages whenever they change
   useEffect(() => {
+    memoryService.saveChatHistory(messages);
     if (scrollRef.current && !searchQuery) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
@@ -44,7 +45,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
       content: input, 
       imageUrl: attachedMedia?.mimeType.startsWith('image/') ? attachedMedia.data : undefined 
     };
-    setMessages(prev => [...prev, userMsg]);
+    
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
     setInput('');
     setLoading(true);
 
@@ -93,7 +96,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
         setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, isStreaming: false } : m));
       }
     } catch (error: any) {
-      // Re-prompt user for an API key if the high-quality model access is rejected due to billing/key issues.
       if (error.message?.includes('Requested entity was not found.')) {
         await (window as any).aistudio.openSelectKey();
       }
@@ -173,6 +175,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
     setShowThought(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
+  // Fixed: Added explicit Message type to resetMsg to avoid 'role' string literal inference error.
+  const handleClearHistory = () => {
+    const resetMsg: Message = { id: '1', role: 'assistant', content: 'Context reset. Awaiting instructions.', persona: 'engineer' as ChatPersona };
+    setMessages([resetMsg]);
+    memoryService.saveChatHistory([resetMsg]);
+  };
+
   const filteredMessages = useMemo(() => {
     if (!searchQuery.trim()) return messages;
     const query = searchQuery.toLowerCase();
@@ -202,6 +211,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
             <Sparkles size={14} className="text-blue-400" /> NEURAL TEAM DOCK
           </h2>
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2 py-1 bg-white/5 rounded border border-white/10 text-[9px] text-emerald-400 font-bold">
+               <History size={10} /> PERSISTENT
+            </div>
             <button 
               onClick={() => setIsThinking(!isThinking)}
               className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${isThinking ? 'bg-indigo-500/20 border-indigo-500 text-indigo-400' : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-white'}`}
@@ -210,8 +222,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
               <BrainCircuit size={12} /> THINKING
             </button>
             <button 
-              onClick={() => setMessages([{ id: '1', role: 'assistant', content: 'Context reset. Awaiting instructions.', persona: 'engineer' }])}
+              onClick={handleClearHistory}
               className="text-[#858585] hover:text-white transition-colors p-1"
+              title="Clear Neural History"
             >
               <Trash2 size={14} />
             </button>
@@ -442,15 +455,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ projectFiles, onApplyCode }) => {
           />
         </div>
       </div>
-      <style>{`
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-        .no-scrollbar {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
     </div>
   );
 };

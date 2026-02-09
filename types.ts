@@ -64,4 +64,4 @@ export interface MemoryFragment {
 
 export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'security' | 'designer' | 'tester' | 'devops' | 'product';
 
-export type SidebarTab = 'explorer' | 'search' | 'ai' | 'image' | 'memory' | 'git' | 'settings';
+export type SidebarTab = 'explorer' | 'search' | 'ai' | 'image' | 'memory' | 'git' | 'distribution' | 'settings';

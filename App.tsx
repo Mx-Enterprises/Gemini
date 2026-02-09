@@ -9,9 +9,9 @@ import GitPanel from './components/GitPanel';
 import FileExplorer from './components/FileExplorer';
 import SearchPanel from './components/SearchPanel';
 import Terminal from './components/Terminal';
+import DistributionPanel from './components/DistributionPanel';
 import { SidebarTab, FileSystemItem, File, RemoteCursor } from './types';
-// Added Sparkles for the landing screen.
-import { Terminal as TermIcon, Brain, RefreshCw, Activity, Zap, Users, Share2, Circle, Sparkles } from 'lucide-react';
+import { Terminal as TermIcon, Brain, RefreshCw, Activity, Zap, Users, Share2, Circle, Sparkles, Smartphone, Monitor, Wifi } from 'lucide-react';
 import { geminiService } from './services/geminiService';
 import { memoryService } from './services/memoryService';
 import { collaborationService } from './services/collaborationService';
@@ -55,18 +55,16 @@ const App: React.FC = () => {
   const [activeFileId, setActiveFileId] = useState<string | null>('1');
   const [isTerminalOpen, setIsTerminalOpen] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isMobileSimulated, setIsMobileSimulated] = useState(false);
   
-  // Mandatory API Key selection state for high-quality models (Gemini 3 Pro series)
   const [hasKey, setHasKey] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // Check for an existing API key selection on mount.
     const checkKey = async () => {
       if ((window as any).aistudio && (window as any).aistudio.hasSelectedApiKey) {
         const selected = await (window as any).aistudio.hasSelectedApiKey();
         setHasKey(selected);
       } else {
-        // Assume key is present or not required if aistudio helper is missing.
         setHasKey(true);
       }
     };
@@ -76,28 +74,42 @@ const App: React.FC = () => {
   const handleSelectKey = async () => {
     if ((window as any).aistudio && (window as any).aistudio.openSelectKey) {
       await (window as any).aistudio.openSelectKey();
-      // Assume success after triggering the selection to avoid race conditions.
       setHasKey(true);
     }
   };
 
-  // Collaboration State
   const [isCollabActive, setIsCollabActive] = useState(false);
   const [remoteCursors, setRemoteCursors] = useState<RemoteCursor[]>([]);
 
   useEffect(() => {
     const unsub = collaborationService.onMessage((msg) => {
-      if (msg.type === 'content_change' && isCollabActive) {
+      if (!isCollabActive) return;
+
+      if (msg.type === 'content_change') {
         setFileSystem(prev => prev.map(f => f.id === msg.fileId ? { ...f, content: msg.content } : f));
-      } else if (msg.type === 'cursor_move' && isCollabActive) {
+      } else if (msg.type === 'cursor_move') {
         setRemoteCursors(prev => {
           const others = prev.filter(c => c.id !== msg.cursor.id);
           return [...others, msg.cursor];
+        });
+      } else if (msg.type === 'heartbeat') {
+        setRemoteCursors(prev => {
+          const cursor: RemoteCursor = { id: msg.senderId, name: msg.name, color: msg.color, fileId: msg.fileId, line: msg.line, ch: msg.ch };
+          const others = prev.filter(c => c.id !== cursor.id);
+          return [...others, cursor];
         });
       }
     });
     return unsub;
   }, [isCollabActive]);
+
+  useEffect(() => {
+    if (!isCollabActive || !activeFileId) return;
+    const interval = setInterval(() => {
+      collaborationService.sendHeartbeat(activeFileId, 1, 0); 
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isCollabActive, activeFileId]);
 
   const currentFileItem = fileSystem.find(f => f.id === activeFileId && f.type === 'file');
 
@@ -168,7 +180,6 @@ const App: React.FC = () => {
         memoryService.saveMemory({ category: 'architecture', content: summary, weight: 'high' });
       }
     } catch (e: any) {
-      // Re-prompt for API key if model access fails.
       if (e.message?.includes('Requested entity was not found.')) {
         await (window as any).aistudio.openSelectKey();
       }
@@ -178,7 +189,6 @@ const App: React.FC = () => {
     }
   };
 
-  // Mandatory Landing Screen for API Key Selection per GenAI Guidelines.
   if (hasKey === false) {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1e1e1e] text-white p-8 text-center">
@@ -207,36 +217,36 @@ const App: React.FC = () => {
     );
   }
 
-  return (
-    <div className="h-screen w-screen flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden select-none">
-      {/* Title Bar */}
-      <div className="h-8 bg-[#3c3c3c] flex items-center justify-between px-4 text-[11px] font-medium border-b border-[#252526]">
-        <div className="flex items-center gap-2">
-          <div className="bg-[#007acc] px-1.5 rounded-sm text-white font-bold text-[9px] shadow-[0_0_8px_rgba(0,122,204,0.5)]">GSC PRO</div>
-          <span className="opacity-50 tracking-[0.2em] font-mono">{currentFileItem?.name.toUpperCase() || 'NO FILE'}</span>
+  const MainApp = (
+    <div className={`h-full w-full flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden select-none`}>
+      {/* Neural Title Bar */}
+      <div className="h-9 bg-[#252526] flex items-center justify-between px-4 text-[11px] font-medium border-b border-[#1a1a1a] z-40">
+        <div className="flex items-center gap-3">
+          <div className="bg-[#007acc] px-2 py-0.5 rounded-sm text-white font-black text-[10px] tracking-tighter shadow-[0_0_12px_rgba(0,122,204,0.4)]">GEMINI STUDIO</div>
+          <span className="opacity-40 tracking-[0.3em] font-bold text-[9px] font-mono hidden sm:block">KERNEL v3.1</span>
           {isCollabActive && (
-            <div className="ml-4 flex items-center gap-2 px-2 py-0.5 bg-green-500/10 border border-green-500/20 rounded-full text-green-400 font-bold text-[9px]">
-              <Users size={10} /> LIVE SHARE ACTIVE
+            <div className="ml-4 flex items-center gap-2 px-2.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-emerald-400 font-bold text-[9px]">
+              <Wifi size={10} className="animate-pulse" /> LIVE SESSION ACTIVE
             </div>
           )}
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 text-blue-400 font-bold tracking-tighter mr-2">
-            <Activity size={12} className="animate-pulse" />
-            <span className="font-mono uppercase">Sync Matrix: OK</span>
-          </div>
-          <button onClick={handleAnalyze} disabled={isAnalyzing} className="flex items-center gap-1.5 text-pink-400 hover:text-pink-300 disabled:opacity-50 transition-colors">
-            {isAnalyzing ? <RefreshCw size={12} className="animate-spin" /> : <Brain size={12} />}
-            <span className="font-mono">NEURAL SCAN</span>
+        <div className="flex items-center gap-5">
+          <button onClick={handleAnalyze} disabled={isAnalyzing} className="group flex items-center gap-1.5 text-pink-400 hover:text-pink-300 disabled:opacity-50 transition-all">
+            {isAnalyzing ? <RefreshCw size={13} className="animate-spin" /> : <Brain size={13} className="group-hover:scale-110 transition-transform" />}
+            <span className="font-bold tracking-tight text-[10px]">NEURAL SCAN</span>
           </button>
+          <div className="h-4 w-px bg-[#333]" />
+          <div className="flex items-center gap-1.5 text-blue-400/80">
+            <Activity size={12} className="animate-pulse" />
+            <span className="font-mono text-[10px] font-bold">STABLE</span>
+          </div>
         </div>
       </div>
 
       <div className="flex-grow flex overflow-hidden">
         <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        {/* Sidebar Container */}
-        <div className="w-64 h-full bg-[#252526] flex flex-col border-r border-[#1e1e1e] overflow-hidden">
+        <div className="w-[280px] h-full bg-[#252526] flex flex-col border-r border-[#1a1a1a] overflow-hidden panel-transition">
           {activeTab === 'explorer' && (
             <FileExplorer 
               items={fileSystem}
@@ -255,10 +265,10 @@ const App: React.FC = () => {
           )}
           {activeTab === 'memory' && <MemoryPanel />}
           {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
+          {activeTab === 'distribution' && <DistributionPanel />}
         </div>
 
-        {/* Main Content Area */}
-        <div className="flex-grow flex flex-col overflow-hidden">
+        <div className="flex-grow flex flex-col overflow-hidden bg-[#1e1e1e]">
           <div className="flex-grow relative overflow-hidden flex flex-col">
             {currentFileItem ? (
               <Editor 
@@ -269,47 +279,82 @@ const App: React.FC = () => {
                 remoteCursors={isCollabActive ? remoteCursors.filter(c => c.fileId === currentFileItem.id) : []}
               />
             ) : (
-              <div className="flex-grow flex items-center justify-center bg-[#1e1e1e] text-[#555] font-mono uppercase tracking-[0.5em] text-sm">
-                Workspace Empty
+              <div className="flex-grow flex flex-col items-center justify-center bg-[#1e1e1e] text-[#444] font-mono text-center">
+                <Sparkles size={48} className="mb-4 opacity-10" />
+                <div className="uppercase tracking-[0.5em] text-xs">Awaiting Neural Link</div>
+                <div className="text-[10px] mt-2 opacity-30 italic">Select a file from the explorer to begin synthesis.</div>
               </div>
             )}
           </div>
 
-          {isTerminalOpen && (
-            <div className="h-64">
+          {isTerminalOpen && !isMobileSimulated && (
+            <div className="h-[30%] min-h-[150px] max-h-[60%] border-t border-[#2b2b2b]">
               <Terminal onClose={() => setIsTerminalOpen(false)} />
             </div>
           )}
         </div>
 
-        {/* Right Panels */}
-        <div className="flex h-full border-l border-[#333]">
-           {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} />}
-           {activeTab === 'image' && <ImageEditorPanel />}
-        </div>
+        {!isMobileSimulated && (activeTab === 'ai' || activeTab === 'image') && (
+          <div className="flex h-full border-l border-[#1a1a1a] w-[400px] neural-glow z-20 panel-transition">
+             {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} />}
+             {activeTab === 'image' && <ImageEditorPanel />}
+          </div>
+        )}
       </div>
 
       {/* Status Bar */}
-      <div className="h-6 flex items-center justify-between px-3 text-[10px] bg-[#007acc]">
-        <div className="flex items-center gap-4">
-          <button onClick={() => setIsTerminalOpen(!isTerminalOpen)} className="flex items-center gap-1.5 hover:brightness-125 px-2 py-0.5 rounded transition-all font-mono font-bold text-white">
-            <TermIcon size={10} /> TERMINAL
+      <div className="h-6 flex items-center justify-between px-3 text-[10px] status-bar-blur text-white/90 z-50">
+        <div className="flex items-center gap-1">
+          <button 
+            onClick={() => setIsTerminalOpen(!isTerminalOpen)} 
+            className="flex items-center gap-1.5 hover:bg-white/10 px-2 h-full transition-all font-bold"
+          >
+            <TermIcon size={11} /> 
+            <span className="font-mono">TERMINAL</span>
           </button>
+          <div className="w-px h-3 bg-white/20 mx-1" />
           <button 
             onClick={() => setIsCollabActive(!isCollabActive)} 
-            className={`flex items-center gap-1.5 hover:brightness-125 px-2 py-0.5 rounded transition-all font-mono font-bold ${isCollabActive ? 'bg-green-600 text-white' : 'text-white/60'}`}
+            className={`flex items-center gap-1.5 px-2 h-full transition-all font-bold ${isCollabActive ? 'bg-white/20 text-white' : 'hover:bg-white/10 opacity-70'}`}
           >
-            <Share2 size={10} /> LIVE SHARE
+            <Share2 size={11} /> 
+            <span className="font-mono uppercase">{isCollabActive ? 'Live Active' : 'Live Share'}</span>
+          </button>
+          <button 
+            onClick={() => setIsMobileSimulated(!isMobileSimulated)} 
+            className={`flex items-center gap-1.5 px-2 h-full transition-all font-bold ${isMobileSimulated ? 'bg-orange-500 text-white shadow-inner' : 'hover:bg-white/10 opacity-70'}`}
+          >
+            {isMobileSimulated ? <Monitor size={11} /> : <Smartphone size={11} />}
+            <span className="font-mono uppercase">{isMobileSimulated ? 'Exit Preview' : 'Android Mode'}</span>
           </button>
         </div>
-        <div className="flex items-center gap-4 text-white">
-          <span className="opacity-70 font-mono tracking-tighter">UTF-8 | TypeScript React</span>
-          <div className="flex items-center gap-1 font-bold font-mono">
-            <Circle size={8} className="fill-white animate-pulse text-green-400" />
-            <span className="tracking-widest uppercase">Kernel Ready</span>
+        <div className="flex items-center gap-4">
+          <div className="hidden sm:flex items-center gap-3 opacity-80">
+            <span className="font-mono tracking-tight">UTF-8</span>
+            <span className="font-mono tracking-tight">TypeScript JSX</span>
+          </div>
+          <div className="flex items-center gap-2 font-black font-mono">
+            <div className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_white] animate-pulse" />
+            <span className="tracking-[0.1em] text-[9px] uppercase">Neural Engine Sync: OK</span>
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="h-screen w-screen bg-[#0d0d0d] flex items-center justify-center overflow-hidden">
+      {isMobileSimulated ? (
+        <div className="relative w-[375px] h-[812px] bg-[#1e1e1e] border-[12px] border-[#222] rounded-[50px] shadow-[0_40px_100px_rgba(0,0,0,0.8)] overflow-hidden scale-[0.85] origin-center">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-7 bg-[#222] rounded-b-3xl z-50 flex items-center justify-center">
+            <div className="w-12 h-1 bg-[#111] rounded-full" />
+          </div>
+          <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-32 h-1.5 bg-white/20 rounded-full z-50" />
+          {MainApp}
+        </div>
+      ) : (
+        MainApp
+      )}
     </div>
   );
 };

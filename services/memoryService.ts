@@ -1,7 +1,8 @@
 
-import { MemoryFragment, File, ChatPersona } from '../types';
+import { MemoryFragment, File, ChatPersona, Message } from '../types';
 
 const STORAGE_KEY = 'gemini_studio_memory';
+const CHAT_STORAGE_KEY = 'gemini_studio_chat_history';
 
 export const memoryService = {
   getMemories(): MemoryFragment[] {
@@ -22,6 +23,19 @@ export const memoryService = {
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...memories, newFragment]));
     return newFragment;
+  },
+
+  // Persist chat history
+  getChatHistory(): Message[] {
+    const data = localStorage.getItem(CHAT_STORAGE_KEY);
+    return data ? JSON.parse(data) : [
+      { id: '1', role: 'assistant', content: 'Neural Project Context synchronized. Select a specialized agent to begin.', type: 'text', persona: 'engineer' }
+    ];
+  },
+
+  saveChatHistory(messages: Message[]) {
+    // We only save the last 50 messages to keep performance high
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-50)));
   },
 
   async autoLearn(content: string, category: MemoryFragment['category'] = 'standard') {
