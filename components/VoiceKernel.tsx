@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff, User, Sparkles } from 'lucide-react';
+import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff, User, Sparkles, Scan, Aperture, Maximize, Minimize, Crosshair, Terminal } from 'lucide-react';
 import { geminiService, encode, decode, decodeAudioData, VOICES } from '../services/geminiService';
 import { loggerService } from '../services/loggerService';
 import { ChatPersona } from '../types';
@@ -10,25 +10,19 @@ const PERSONAS: ChatPersona[] = ['engineer', 'architect', 'hacker', 'root', 'des
 const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const [isActive, setIsActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  // Transcription now stores persona for attribution
   const [transcription, setTranscription] = useState<{ text: string; isUser: boolean; persona?: string }[]>([]);
   const [waveform, setWaveform] = useState<number[]>(new Array(40).fill(2));
   
-  // Multimodal States
-  const [isCameraOn, setIsCameraOn] = useState(false);
-  const [isScreenOn, setIsScreenOn] = useState(false);
+  // Multimodal Lens States
+  const [lensSource, setLensSource] = useState<'camera' | 'screen' | null>(null);
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
+  const [isLensFullscreen, setIsLensFullscreen] = useState(false);
 
   // Voice & Persona Config State
   const [showConfig, setShowConfig] = useState(false);
   const [selectedVoice, setSelectedVoice] = useState<string>('Zephyr');
   const [currentPersona, setCurrentPersona] = useState<ChatPersona>(persona);
   const [isPlayingTest, setIsPlayingTest] = useState(false);
-
-  // Sync prop persona to local state if it changes externally
-  useEffect(() => {
-    setCurrentPersona(persona);
-  }, [persona]);
 
   // Refs
   const sessionRef = useRef<any>(null);
@@ -38,9 +32,11 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // -------------------------------------------------------------------------
-  // AUDIO INPUT LOGIC
-  // -------------------------------------------------------------------------
+  useEffect(() => {
+    setCurrentPersona(persona);
+  }, [persona]);
+
+  // Audio Input Processing
   const processInputAudio = useCallback(async (stream: MediaStream) => {
     if (!sessionRef.current) return;
     const inputCtx = new AudioContext({ sampleRate: 16000 });
@@ -57,7 +53,6 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
         sum += Math.abs(inputData[i]);
       }
       
-      // Update visual waveform
       setWaveform(prev => [...prev.slice(1), Math.min(24, sum * 15) + 3]);
 
       const pcmBlob = {
@@ -80,39 +75,29 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
     };
   }, []);
 
-  // -------------------------------------------------------------------------
-  // VIDEO / SCREEN INPUT LOGIC
-  // -------------------------------------------------------------------------
+  // Video / Screen Streaming Logic
   const stopVideoStream = () => {
     if (videoStream) {
       videoStream.getTracks().forEach(track => track.stop());
       setVideoStream(null);
     }
-    setIsCameraOn(false);
-    setIsScreenOn(false);
+    setLensSource(null);
   };
 
-  const startCamera = async () => {
+  const startLens = async (source: 'camera' | 'screen') => {
     stopVideoStream();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      let stream;
+      if (source === 'camera') {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'environment' } });
+      } else {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: 1920, height: 1080 } });
+      }
       setVideoStream(stream);
-      setIsCameraOn(true);
+      setLensSource(source);
     } catch (e) {
       console.error(e);
-      loggerService.error('Multimodal', 'Camera Access Denied');
-    }
-  };
-
-  const startScreen = async () => {
-    stopVideoStream();
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: 1280, height: 720 } });
-      setVideoStream(stream);
-      setIsScreenOn(true);
-    } catch (e) {
-      console.error(e);
-      loggerService.error('Multimodal', 'Screen Share Failed');
+      loggerService.error('Lens', `${source === 'camera' ? 'Camera' : 'Screen'} Access Denied`);
     }
   };
 
@@ -143,18 +128,15 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                 data: base64
             }
         });
-      }, 500); // 2 FPS is typically sufficient for LLM vision context
+      }, 500);
     }
     return () => clearInterval(interval);
   }, [isActive, videoStream]);
 
 
-  // -------------------------------------------------------------------------
-  // SESSION LOGIC
-  // -------------------------------------------------------------------------
+  // Session Management
   const startSession = async () => {
     setIsConnecting(true);
-    // Capture the persona active at the start of the session
     const sessionPersona = currentPersona;
     
     try {
@@ -184,7 +166,6 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
         },
         onTurnComplete: () => {},
         onClose: () => {
-          // Handle remote close
           setIsActive(false);
           setTranscription([]);
           stopVideoStream();
@@ -218,38 +199,30 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
     if (isPlayingTest) return;
     setIsPlayingTest(true);
     try {
-      await geminiService.textToSpeech("This is a sample of the neural voice synthesis.", currentPersona, selectedVoice);
+      await geminiService.textToSpeech("Neural audio synthesis confirmed. Systems nominal.", currentPersona, selectedVoice);
     } finally {
       setIsPlayingTest(false);
     }
   };
 
-  const features = [
-    { icon: <MessageSquare size={16} className="text-blue-400" />, title: "Natural Conversation", desc: "Free-flowing, back-and-forth, human-like voice interactions." },
-    { icon: <Zap size={16} className="text-yellow-400" />, title: "Interruption/Barge-in", desc: "Users can speak over the AI to change the topic or add details." },
-    { icon: <Layers size={16} className="text-emerald-400" />, title: "Multimodal Capabilities", desc: "The 'Live' experience can incorporate screen sharing or camera usage." },
-    { icon: <Code size={16} className="text-purple-400" />, title: "Developer API", desc: "Supported by Gemini Live API using the Gemini 2.5 Flash Native Audio model." },
-    { icon: <Activity size={16} className="text-red-400" />, title: "Gemini Live API", desc: "Low-latency, real-time voice/video using WebSocket connections." },
-    { icon: <Speaker size={16} className="text-pink-400" />, title: "Gemini-TTS", desc: "Separate capability for generating and customizing AI voice output." }
-  ];
-
   return (
-    <div className="flex flex-col h-full bg-[#1e1e1e] p-6 text-white font-mono overflow-y-auto custom-scrollbar relative">
-      <div className="flex items-center justify-between mb-6 shrink-0 z-10">
-        <h2 className="text-xs font-bold tracking-[0.3em] uppercase flex items-center gap-3">
-          <Waves className={`text-blue-400 ${isActive ? 'animate-pulse' : ''}`} size={18} />
-          Neural Voice Kernel
+    <div className="flex flex-col h-full bg-[#1e1e1e] p-4 text-white font-mono overflow-y-auto custom-scrollbar relative">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4 shrink-0 z-30">
+        <h2 className="text-xs font-bold tracking-[0.2em] uppercase flex items-center gap-2 text-[#cccccc]">
+          <Waves className={`text-blue-400 ${isActive ? 'animate-pulse' : ''}`} size={16} />
+          Voice & Vision Kernel
         </h2>
         <div className="flex gap-2">
             <button 
                 onClick={() => setShowConfig(!showConfig)}
                 className={`p-1.5 rounded-full border transition-all ${showConfig ? 'bg-white/10 border-white/30 text-white' : 'border-transparent text-[#555] hover:text-white'}`}
-                title="Voice & Persona Configuration"
+                title="Config"
             >
                 <Settings size={14} />
             </button>
             {isActive && (
-            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
+            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full animate-in fade-in">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                 <span className="text-[9px] text-emerald-400 font-bold uppercase">Live</span>
             </div>
@@ -257,11 +230,12 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
         </div>
       </div>
 
+      {/* Config Panel */}
       {showConfig && (
-        <div className="mb-6 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2 space-y-4">
+        <div className="mb-4 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2 space-y-4 z-30 relative">
             <div>
-                <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
-                    <User size={12} /> Target Persona
+                <h3 className="text-[9px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                    <User size={10} /> Neural Persona
                 </h3>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {PERSONAS.map(p => (
@@ -276,19 +250,17 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                     ))}
                 </div>
             </div>
-
             <div className="h-px bg-[#333]" />
-
             <div>
-                <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
-                    <Speaker size={12} /> Vocal Tone
+                <h3 className="text-[9px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                    <Speaker size={10} /> Voice Model
                 </h3>
                 <div className="flex flex-wrap gap-2 mb-3">
                     {VOICES.map(voice => (
                         <button
                             key={voice}
                             onClick={() => setSelectedVoice(voice)}
-                            className={`px-3 py-1.5 rounded text-[10px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
+                            className={`px-2 py-1.5 rounded text-[9px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
                         >
                             {voice}
                         </button>
@@ -300,123 +272,163 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                     className="w-full py-2 bg-[#333] hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                     {isPlayingTest ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
-                    TEST NEURAL SYNTHESIS
+                    TEST AUDIO SYNTHESIS
                 </button>
             </div>
         </div>
       )}
 
-      <div className="flex-grow flex flex-col items-center justify-center relative bg-black/20 rounded-2xl border border-white/5 shadow-inner p-8 mb-8 min-h-[400px] overflow-hidden">
+      {/* Main Stage */}
+      <div className={`flex-grow flex flex-col relative rounded-2xl border shadow-2xl overflow-hidden transition-all duration-500 ${lensSource ? 'bg-black border-[#333]' : 'bg-black/20 border-white/5 items-center justify-center p-8'}`}>
         
-        {/* Hidden Canvas for Frame Processing */}
         <canvas ref={canvasRef} className="hidden" />
 
-        {/* Video Preview Layer */}
-        {(isCameraOn || isScreenOn) && isActive && (
-             <div className="absolute inset-0 z-0">
+        {/* --- LENS MODE (VIDEO) --- */}
+        {lensSource && isActive && (
+             <div className="absolute inset-0 z-0 flex items-center justify-center bg-black">
                  <video 
                     ref={videoRef} 
                     autoPlay 
                     muted 
                     playsInline 
-                    className="w-full h-full object-cover opacity-30"
+                    className={`w-full h-full object-contain transition-opacity duration-1000 ${isActive ? 'opacity-100' : 'opacity-0'}`}
                  />
-                 <div className="absolute top-4 left-4 flex items-center gap-2 px-2 py-1 bg-black/50 rounded backdrop-blur-sm">
-                    {isCameraOn ? <Video size={10} className="text-emerald-400" /> : <Monitor size={10} className="text-blue-400" />}
-                    <span className="text-[9px] font-bold text-white uppercase tracking-wider">Vision Stream Active</span>
+                 
+                 {/* LENS HUD OVERLAY */}
+                 <div className="absolute inset-0 z-10 pointer-events-none p-4 flex flex-col justify-between">
+                    <div className="flex justify-between items-start">
+                        <div className="flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 py-1 rounded-full border border-emerald-500/30">
+                            <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">
+                                {lensSource === 'camera' ? 'Camera Feed' : 'Screen Link'}
+                            </span>
+                        </div>
+                        <div className="flex flex-col items-end text-[9px] font-mono text-emerald-500/70">
+                            <span>NEURAL_NET: ACTIVE</span>
+                            <span>LATENCY: 42ms</span>
+                        </div>
+                    </div>
+                    
+                    {/* Reticle */}
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 border border-white/10 rounded-full flex items-center justify-center opacity-50">
+                        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1 h-2 bg-emerald-500/50" />
+                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-2 bg-emerald-500/50" />
+                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-2 h-1 bg-emerald-500/50" />
+                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-1 bg-emerald-500/50" />
+                        <Crosshair size={24} className="text-emerald-500/50" />
+                    </div>
+
+                    {/* Bottom HUD - Transcription */}
+                    <div className="w-full max-w-lg mx-auto bg-black/60 backdrop-blur-md border border-white/10 rounded-xl p-3 mb-12 animate-in slide-in-from-bottom-4">
+                        {transcription.length > 0 ? (
+                            <div className="text-[11px] font-medium text-white text-center">
+                                {transcription[transcription.length - 1].isUser ? (
+                                    <span className="text-blue-300">"{transcription[transcription.length - 1].text}"</span>
+                                ) : (
+                                    <span className="text-emerald-300">{transcription[transcription.length - 1].text}</span>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-[10px] text-emerald-500/50 text-center uppercase tracking-widest flex items-center justify-center gap-2">
+                                <Scan size={12} className="animate-spin-slow" /> Awaiting Visual Analysis...
+                            </div>
+                        )}
+                    </div>
                  </div>
              </div>
         )}
 
+        {/* --- IDLE / CONNECTING STATE --- */}
         {!isActive ? (
-          <div className="text-center group z-10">
-            <div className="w-24 h-24 rounded-full bg-[#2d2d30] border border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer shadow-[0_0_30px_rgba(0,0,0,0.5)] relative overflow-hidden" onClick={startSession}>
+          <div className="text-center group z-10 animate-in zoom-in-95 duration-500">
+            <div 
+                className="w-24 h-24 rounded-full bg-[#2d2d30] border border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer shadow-[0_0_50px_rgba(0,0,0,0.5)] relative overflow-hidden" 
+                onClick={startSession}
+            >
                <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 to-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-400" /> : <Mic size={40} className="text-[#858585] group-hover:text-blue-400 transition-colors" />}
+               <div className="absolute inset-0 border-2 border-transparent group-hover:border-blue-500/20 rounded-full transition-colors" />
+               {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-400" /> : <Mic size={40} className="text-[#858585] group-hover:text-blue-400 transition-colors" />}
             </div>
-            <div className="flex flex-col gap-1">
-                <p className="text-[10px] text-[#858585] uppercase tracking-widest leading-loose">
-                {isConnecting ? 'Establishing Neural Link...' : 'Tap to initialize real-time interaction'}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] text-[#858585] uppercase tracking-widest">
+                   {isConnecting ? 'Establishing Neural Link...' : 'Tap to Initialize Kernel'}
                 </p>
-                <div className="text-[9px] text-[#555] font-bold flex items-center justify-center gap-1">
-                    <User size={10} /> {currentPersona.toUpperCase()} <span className="opacity-30">|</span> <Speaker size={10} /> {selectedVoice.toUpperCase()}
+                <div className="flex items-center justify-center gap-3 opacity-50">
+                    <div className="flex items-center gap-1 text-[9px] text-[#555] font-bold"><User size={10} /> {currentPersona.toUpperCase()}</div>
+                    <div className="w-px h-3 bg-[#333]" />
+                    <div className="flex items-center gap-1 text-[9px] text-[#555] font-bold"><Speaker size={10} /> {selectedVoice.toUpperCase()}</div>
                 </div>
             </div>
           </div>
         ) : (
-          <div className="w-full flex flex-col items-center h-full z-10 relative">
-             {/* Multimodal Controls Toolbar */}
-            <div className="flex gap-2 mb-6 bg-black/40 p-1.5 rounded-lg border border-white/10 backdrop-blur-sm animate-in slide-in-from-top-4">
-              <button 
-                onClick={isCameraOn ? stopVideoStream : startCamera} 
-                className={`p-2.5 rounded-md transition-all flex items-center gap-2 ${isCameraOn ? 'bg-emerald-600/30 text-emerald-400' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
-                title={isCameraOn ? "Stop Camera" : "Start Camera"}
-              >
-                {isCameraOn ? <Video size={14} /> : <VideoOff size={14} />}
-              </button>
-              <button 
-                onClick={isScreenOn ? stopVideoStream : startScreen} 
-                className={`p-2.5 rounded-md transition-all flex items-center gap-2 ${isScreenOn ? 'bg-blue-600/30 text-blue-400' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
-                title={isScreenOn ? "Stop Screen Share" : "Share Screen"}
-              >
-                 {isScreenOn ? <Monitor size={14} /> : <MonitorOff size={14} />}
-              </button>
-              <div className="w-px bg-white/10 mx-1" />
-              <button onClick={stopSession} className="p-2.5 rounded-md hover:bg-red-500/20 text-red-400 transition-colors" title="Disconnect">
-                <MicOff size={14} />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1 h-32 mb-8 w-full justify-center">
-              {waveform.map((h, i) => (
-                <div key={i} className={`w-1.5 rounded-full transition-all duration-75 ${i % 2 === 0 ? 'bg-blue-500' : 'bg-purple-500'}`} style={{ height: `${h * 4}%`, opacity: Math.max(0.2, h / 20) }} />
-              ))}
-            </div>
-            
-            <div className="w-full space-y-3 flex-grow overflow-y-auto custom-scrollbar px-4 mb-4 bg-black/40 backdrop-blur-sm rounded-lg p-4 border border-white/5 shadow-2xl">
-              {transcription.length === 0 && (
-                 <div className="text-center text-[#555] text-[10px] italic mt-10 flex flex-col items-center gap-2">
-                    <Loader2 size={16} className="animate-spin opacity-50" />
-                    Listening for input...
-                 </div>
-              )}
-              {transcription.map((t, i) => (
-                <div key={i} className={`flex flex-col ${t.isUser ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
-                   {!t.isUser && (
-                       <span className="text-[9px] font-bold text-emerald-500 mb-1 ml-1 uppercase flex items-center gap-1">
-                           <Sparkles size={8} /> {t.persona}
-                       </span>
-                   )}
-                   <div className={`text-[11px] leading-relaxed max-w-[85%] p-3 rounded-xl shadow-sm ${t.isUser ? 'bg-blue-600/20 text-blue-100 rounded-tr-none border border-blue-500/30' : 'bg-[#252526] text-emerald-100 rounded-tl-none border border-emerald-500/20'}`}>
-                      {t.text}
-                   </div>
+            // --- ACTIVE STATE CONTROLS (Floating) ---
+            <div className={`absolute bottom-6 left-0 right-0 z-40 flex items-center justify-center gap-4 ${lensSource ? '' : 'flex-col bottom-auto top-1/2 -translate-y-1/2'}`}>
+                
+                {/* Waveform Visualization (Only if no Lens or lens is background) */}
+                {!lensSource && (
+                    <div className="flex items-center gap-1 h-32 mb-8">
+                        {waveform.map((h, i) => (
+                            <div key={i} className={`w-2 rounded-full transition-all duration-75 ${i % 2 === 0 ? 'bg-blue-500' : 'bg-emerald-500'}`} style={{ height: `${h * 4}%`, opacity: Math.max(0.3, h / 20) }} />
+                        ))}
+                    </div>
+                )}
+                
+                {/* Control Bar */}
+                <div className="flex items-center gap-3 bg-black/80 backdrop-blur-md p-2 rounded-2xl border border-white/10 shadow-2xl">
+                     <button 
+                        onClick={() => lensSource === 'camera' ? stopVideoStream() : startLens('camera')} 
+                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'camera' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/20' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                        title="Camera Lens"
+                     >
+                        {lensSource === 'camera' ? <Video size={20} /> : <Aperture size={20} />}
+                        <span className="text-[8px] font-bold uppercase hidden sm:block">Camera</span>
+                     </button>
+                     
+                     <button 
+                        onClick={() => lensSource === 'screen' ? stopVideoStream() : startLens('screen')} 
+                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'screen' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                        title="Screen Analyzer"
+                     >
+                        {lensSource === 'screen' ? <Monitor size={20} /> : <Cast size={20} />}
+                        <span className="text-[8px] font-bold uppercase hidden sm:block">Screen</span>
+                     </button>
+                     
+                     <div className="w-px h-8 bg-white/10 mx-1" />
+                     
+                     <button 
+                        onClick={stopSession} 
+                        className="p-3 rounded-xl bg-red-500/10 hover:bg-red-600 text-red-500 hover:text-white transition-all flex flex-col items-center gap-1"
+                        title="Disconnect"
+                     >
+                        <MicOff size={20} />
+                        <span className="text-[8px] font-bold uppercase hidden sm:block">End</span>
+                     </button>
                 </div>
-              ))}
-            </div>
 
-            <div className="text-[9px] text-[#555] uppercase tracking-widest flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Session Active • Gemini 2.5 Flash Native
+                {!lensSource && transcription.length > 0 && (
+                     <div className="absolute top-full mt-8 w-full max-w-md px-4">
+                        <div className={`p-4 rounded-xl border ${transcription[transcription.length-1].isUser ? 'bg-blue-900/20 border-blue-500/30 text-blue-100' : 'bg-[#252526] border-emerald-500/20 text-emerald-100'} text-xs leading-relaxed shadow-xl text-center`}>
+                           {transcription[transcription.length-1].text}
+                        </div>
+                     </div>
+                )}
             </div>
-          </div>
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0 z-10">
-        {features.map((feat, i) => (
-          <div key={i} className="bg-[#252526] p-3 rounded-lg border border-white/5 hover:border-white/10 transition-colors group">
-            <div className="flex items-center gap-2 mb-1.5">
-              <div className="p-1.5 rounded bg-black/30 group-hover:scale-110 transition-transform">
-                {feat.icon}
-              </div>
-              <span className="text-[10px] font-bold uppercase text-[#e1e1e1]">{feat.title}</span>
-            </div>
-            <p className="text-[9px] text-[#858585] leading-relaxed">
-              {feat.desc}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* Feature Footer */}
+      {!isActive && (
+        <div className="grid grid-cols-2 gap-2 shrink-0 z-10 opacity-60">
+             <div className="bg-[#252526] p-2 rounded border border-white/5 flex items-center gap-2">
+                 <Aperture size={12} className="text-emerald-400" />
+                 <span className="text-[9px] text-[#ccc]">Live Camera Analyzer</span>
+             </div>
+             <div className="bg-[#252526] p-2 rounded border border-white/5 flex items-center gap-2">
+                 <Cast size={12} className="text-blue-400" />
+                 <span className="text-[9px] text-[#ccc]">Screen Context Reader</span>
+             </div>
+        </div>
+      )}
     </div>
   );
 };
