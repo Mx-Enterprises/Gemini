@@ -255,7 +255,7 @@ const App: React.FC = () => {
   return (
     <div className="h-screen w-screen bg-[#0d0d0d] flex items-center justify-center overflow-hidden">
       {isMobileSimulated ? (
-        <div className="relative w-[375px] h-[812px] bg-[#1e1e1e] border-[12px] border-[#222] rounded-[50px] shadow-2xl overflow-hidden scale-[0.85] origin-center">
+        <div className="relative w-[375px] h-[812px] bg-[#1e1e1e] border-[12px] border-[#222] rounded-[50px] shadow-2xl overflow-hidden scale-[0.6] origin-center">
           {MainApp}
         </div>
       ) : MainApp}
