@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play } from 'lucide-react';
+import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff } from 'lucide-react';
 import { geminiService, encode, decode, decodeAudioData, VOICES } from '../services/geminiService';
 import { loggerService } from '../services/loggerService';
 import { ChatPersona } from '../types';
@@ -170,7 +170,14 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
         onTranscription: (text, isUser) => {
           setTranscription(prev => [...prev.slice(-10), { text, isUser }]);
         },
-        onTurnComplete: () => {}
+        onTurnComplete: () => {},
+        onClose: () => {
+          // Handle remote close
+          setIsActive(false);
+          setTranscription([]);
+          stopVideoStream();
+        },
+        onError: () => setIsActive(false)
       }, persona, selectedVoice);
 
       sessionRef.current = await sessionPromise;
@@ -298,21 +305,25 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
           </div>
         ) : (
           <div className="w-full flex flex-col items-center h-full z-10 relative">
-             {/* Multimodal Controls */}
-            <div className="absolute top-0 right-0 flex gap-2">
+             {/* Multimodal Controls Toolbar */}
+            <div className="flex gap-2 mb-6 bg-black/40 p-1.5 rounded-lg border border-white/10 backdrop-blur-sm animate-in slide-in-from-top-4">
               <button 
                 onClick={isCameraOn ? stopVideoStream : startCamera} 
-                className={`p-2 rounded-full border transition-all ${isCameraOn ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-[#1e1e1e]/80 border-[#333] text-[#555] hover:text-white backdrop-blur-md'}`}
-                title="Toggle Camera (Multimodal)"
+                className={`p-2.5 rounded-md transition-all flex items-center gap-2 ${isCameraOn ? 'bg-emerald-600/30 text-emerald-400' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                title={isCameraOn ? "Stop Camera" : "Start Camera"}
               >
-                {isCameraOn ? <Video size={14} /> : <Video size={14} className="opacity-50" />}
+                {isCameraOn ? <Video size={14} /> : <VideoOff size={14} />}
               </button>
               <button 
                 onClick={isScreenOn ? stopVideoStream : startScreen} 
-                className={`p-2 rounded-full border transition-all ${isScreenOn ? 'bg-blue-500/20 border-blue-500 text-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-[#1e1e1e]/80 border-[#333] text-[#555] hover:text-white backdrop-blur-md'}`}
-                title="Share Screen (Multimodal)"
+                className={`p-2.5 rounded-md transition-all flex items-center gap-2 ${isScreenOn ? 'bg-blue-600/30 text-blue-400' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                title={isScreenOn ? "Stop Screen Share" : "Share Screen"}
               >
-                 {isScreenOn ? <Monitor size={14} /> : <Monitor size={14} className="opacity-50" />}
+                 {isScreenOn ? <Monitor size={14} /> : <MonitorOff size={14} />}
+              </button>
+              <div className="w-px bg-white/10 mx-1" />
+              <button onClick={stopSession} className="p-2.5 rounded-md hover:bg-red-500/20 text-red-400 transition-colors" title="Disconnect">
+                <MicOff size={14} />
               </button>
             </div>
 
@@ -338,9 +349,9 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
               ))}
             </div>
 
-            <button onClick={stopSession} className="px-8 py-3 bg-red-600/20 border border-red-500/30 rounded-full text-[10px] font-bold text-red-400 hover:bg-red-600/30 transition-all flex items-center gap-2 shadow-[0_0_20px_rgba(220,38,38,0.2)]">
-              <MicOff size={14} /> DISCONNECT KERNEL
-            </button>
+            <div className="text-[9px] text-[#555] uppercase tracking-widest">
+                Session Active • Gemini 2.5 Flash Native
+            </div>
           </div>
         )}
       </div>

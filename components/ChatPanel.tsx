@@ -170,6 +170,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         },
         onTurnComplete: () => {
           setLiveTranscription(null);
+        },
+        onClose: () => {
+          setIsLiveActive(false);
+          setLiveTranscription(null);
+        },
+        onError: (e) => {
+          loggerService.error('LiveMode', 'Session Error: ' + e.message);
+          setIsLiveActive(false);
         }
       }, persona);
 
@@ -609,6 +617,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               className={`w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 resize-none min-h-[80px] border border-[#333] transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''}`}
             />
             <div className="absolute right-3 bottom-3 flex items-center gap-2">
+              <button 
+                onClick={toggleLiveSession}
+                disabled={isLiveConnecting}
+                className={`p-2 rounded-lg transition-all border ${
+                  isLiveActive 
+                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-500 animate-pulse' 
+                    : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
+                }`}
+                title={isLiveActive ? "End Live Session" : "Start Live Session"}
+              >
+                {isLiveActive ? <Activity size={16} /> : <Radio size={16} />}
+              </button>
               <button 
                 onClick={isVoiceRecording ? stopVoiceInput : startVoiceInput}
                 disabled={isTranscribing || isLiveActive}

@@ -45,6 +45,8 @@ export const geminiService = {
     onInterrupted: () => void;
     onTranscription: (text: string, isUser: boolean) => void;
     onTurnComplete: () => void;
+    onClose?: () => void;
+    onError?: (e: Error) => void;
   }, persona: ChatPersona = 'engineer', voiceOverride?: string) {
     const ai = getAI();
     const voiceName = voiceOverride || personaToVoice[persona] || 'Zephyr';
@@ -70,8 +72,14 @@ export const geminiService = {
             callbacks.onTurnComplete();
           }
         },
-        onerror: (e) => loggerService.error('VoiceKernel', `Real-time fault detected.`),
-        onclose: () => loggerService.warn('VoiceKernel', 'Neural Link severed.')
+        onerror: (e) => {
+          loggerService.error('VoiceKernel', `Real-time fault detected.`);
+          if (callbacks.onError) callbacks.onError(new Error('Live connection error'));
+        },
+        onclose: () => {
+          loggerService.warn('VoiceKernel', 'Neural Link severed.');
+          if (callbacks.onClose) callbacks.onClose();
+        }
       },
       config: {
         responseModalities: [Modality.AUDIO],

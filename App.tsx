@@ -85,8 +85,75 @@ const App: React.FC = () => {
     setFileSystem(prev => prev.map(item => item.id === itemId ? { ...item, parentId: newParentId } : item));
   };
 
+  // --- File System Handlers ---
+
+  const handleCreateItem = (type: 'file' | 'folder', parentId: string | null) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    const name = type === 'folder' ? 'New Folder' : 'untitled.ts';
+    const newItem: FileSystemItem = {
+      id,
+      name,
+      type,
+      parentId,
+      content: type === 'file' ? '' : undefined,
+      language: 'typescript'
+    };
+    setFileSystem(prev => [...prev, newItem]);
+    if (type === 'file') setActiveFileId(id);
+  };
+
+  const handleDeleteItem = (id: string) => {
+    const getIdsRecursive = (itemId: string, items: FileSystemItem[]): string[] => {
+      const children = items.filter(x => x.parentId === itemId);
+      let ids = [itemId];
+      children.forEach(c => {
+        ids = [...ids, ...getIdsRecursive(c.id, items)];
+      });
+      return ids;
+    };
+
+    setFileSystem(prev => {
+      const idsToDelete = getIdsRecursive(id, prev);
+      if (idsToDelete.includes(activeFileId || '')) setActiveFileId(null);
+      return prev.filter(x => !idsToDelete.includes(x.id));
+    });
+  };
+
+  const handleRenameItem = (id: string, newName: string) => {
+    setFileSystem(prev => prev.map(item => item.id === id ? { ...item, name: newName } : item));
+  };
+
+  const handleUploadAsset = (name: string, content: string, parentId: string | null) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    const newItem: FileSystemItem = {
+      id,
+      name,
+      type: 'file',
+      parentId,
+      content,
+      language: 'plaintext'
+    };
+    setFileSystem(prev => [...prev, newItem]);
+  };
+
+  // Helper to generate full paths for agent context
+  const getFullPath = (itemId: string, items: FileSystemItem[]): string => {
+    const item = items.find(i => i.id === itemId);
+    if (!item) return '';
+    const parentPath = item.parentId ? getFullPath(item.parentId, items) : '';
+    return parentPath ? `${parentPath}/${item.name}` : item.name;
+  };
+
+  // Derived state
   const currentFileItem = fileSystem.find(f => f.id === activeFileId && f.type === 'file');
-  const projectFiles: File[] = fileSystem.filter(item => item.type === 'file').map(item => ({ id: item.id, name: item.name, content: item.content || '', language: item.language || 'typescript' }));
+  const projectFiles: File[] = fileSystem
+    .filter(item => item.type === 'file')
+    .map(item => ({ 
+      id: item.id, 
+      name: getFullPath(item.id, fileSystem), 
+      content: item.content || '', 
+      language: item.language || 'typescript' 
+    }));
   const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
 
   if (hasKey === false) {
@@ -119,7 +186,7 @@ const App: React.FC = () => {
       <div className="flex-grow flex overflow-hidden">
         <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} />
         <div style={{ width: isMobileSimulated ? '0' : sidebarWidth }} className={`h-full bg-[#252526]/50 backdrop-blur-sm flex flex-col border-r border-[#1a1a1a] overflow-hidden relative ${isMobileSimulated ? 'hidden' : ''}`}>
-          {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={() => {}} onDeleteItem={() => {}} onRenameItem={() => {}} onUploadAsset={() => {}} onMoveItem={handleMoveItem} />}
+          {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={handleUploadAsset} onMoveItem={handleMoveItem} />}
           {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={setActiveFileId} onReplace={(fid, content) => setFileSystem(prev => prev.map(f => f.id === fid ? {...f, content} : f))} />}
           {activeTab === 'memory' && <MemoryPanel />}
           {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
