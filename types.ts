@@ -10,6 +10,15 @@ export interface Message {
   isStreaming?: boolean;
   thought?: string;
   persona?: ChatPersona;
+  isSummary?: boolean;
+}
+
+export interface Log {
+  id: string;
+  level: 'info' | 'warn' | 'error' | 'trace';
+  source: string;
+  message: string;
+  timestamp: number;
 }
 
 export interface FileSystemItem {
@@ -64,12 +73,12 @@ export interface TerminalInstance {
 
 export interface MemoryFragment {
   id: string;
-  category: 'preference' | 'architecture' | 'standard' | 'goal';
+  category: 'preference' | 'architecture' | 'standard' | 'goal' | 'chat_summary';
   content: string;
   timestamp: number;
   weight: 'low' | 'medium' | 'high';
 }
 
-export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'security' | 'designer' | 'tester' | 'devops' | 'product';
+export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'ato' | 'secretary' | 'app_dev';
 
-export type SidebarTab = 'explorer' | 'search' | 'ai' | 'image' | 'memory' | 'git' | 'distribution' | 'settings';
+export type SidebarTab = 'explorer' | 'search' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription';

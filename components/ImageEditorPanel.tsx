@@ -1,7 +1,6 @@
 
 import React, { useState } from 'react';
-// Fixed: Added missing 'X' import from lucide-react.
-import { Upload, Wand2, Download, AlertCircle, Loader2, ImagePlus, Layers, Maximize, X } from 'lucide-react';
+import { Upload, Wand2, Download, AlertCircle, Loader2, ImagePlus, Layers, Maximize, X, Frame } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
 
 const ImageEditorPanel: React.FC = () => {
@@ -11,6 +10,7 @@ const ImageEditorPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'edit' | 'generate'>('edit');
   const [size, setSize] = useState<'1K' | '2K' | '4K'>('1K');
+  const [aspectRatio, setAspectRatio] = useState<"1:1" | "3:4" | "4:3" | "9:16" | "16:9">("1:1");
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -29,7 +29,7 @@ const ImageEditorPanel: React.FC = () => {
     setError(null);
     try {
       if (mode === 'generate') {
-        const result = await geminiService.generateImagePro(prompt, size);
+        const result = await geminiService.generateImagePro(prompt, size, aspectRatio);
         if (result) {
           setImage(result);
           setPrompt('');
@@ -47,7 +47,6 @@ const ImageEditorPanel: React.FC = () => {
         }
       }
     } catch (err: any) {
-      // Handle missing/invalid API key for high-quality models by prompting the user to select a key.
       if (err.message?.includes('Requested entity was not found.')) {
         await (window as any).aistudio.openSelectKey();
       }
@@ -57,13 +56,21 @@ const ImageEditorPanel: React.FC = () => {
     }
   };
 
+  const aspectRatios: { label: string; value: typeof aspectRatio }[] = [
+    { label: '1:1', value: '1:1' },
+    { label: '16:9', value: '16:9' },
+    { label: '9:16', value: '9:16' },
+    { label: '4:3', value: '4:3' },
+    { label: '3:4', value: '3:4' },
+  ];
+
   return (
-    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-md p-4 overflow-y-auto">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-[#969696] mb-4 flex items-center gap-2">
+    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-md p-4 overflow-y-auto custom-scrollbar">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-[#969696] mb-4 flex items-center gap-2 select-none">
         <Wand2 size={14} className="text-purple-400" /> VISION CORE & IMAGING
       </h2>
 
-      <div className="flex gap-1 mb-4 bg-[#1e1e1e] p-1 rounded-lg border border-[#333]">
+      <div className="flex gap-1 mb-4 bg-[#1e1e1e] p-1 rounded-lg border border-[#333] select-none">
         <button 
           onClick={() => setMode('edit')}
           className={`flex-1 py-1.5 text-[9px] font-bold rounded-md transition-all flex items-center justify-center gap-1.5 ${mode === 'edit' ? 'bg-[#37373d] text-white border border-[#444]' : 'text-[#858585] hover:text-white'}`}
@@ -78,7 +85,7 @@ const ImageEditorPanel: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-[#1e1e1e] rounded-lg border border-[#333] p-4 flex flex-col items-center justify-center min-h-[240px] mb-4 relative group">
+      <div className="bg-[#1e1e1e] rounded-lg border border-[#333] p-4 flex flex-col items-center justify-center min-h-[240px] mb-4 relative group select-none">
         {image ? (
           <div className="relative w-full h-full flex items-center justify-center">
             <img src={image} alt="Workspace" className="max-w-full max-h-[400px] object-contain rounded shadow-lg" />
@@ -114,27 +121,52 @@ const ImageEditorPanel: React.FC = () => {
 
       <div className="space-y-4">
         {mode === 'generate' && (
-          <div>
-            <label className="text-[10px] font-bold text-[#858585] uppercase mb-1.5 block">Target Resolution</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['1K', '2K', '4K'] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setSize(s)}
-                  className={`py-1.5 rounded text-[10px] font-bold border transition-all ${
-                    size === s 
-                      ? 'bg-blue-600/20 border-blue-500 text-white' 
-                      : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
+          <>
+            <div className="select-none">
+              <label className="text-[10px] font-bold text-[#858585] uppercase mb-1.5 block flex items-center gap-1.5">
+                <Maximize size={10} className="text-blue-400" /> Target Resolution
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['1K', '2K', '4K'] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSize(s)}
+                    className={`py-1.5 rounded text-[10px] font-bold border transition-all ${
+                      size === s 
+                        ? 'bg-blue-600/20 border-blue-500 text-white' 
+                        : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+
+            <div className="select-none">
+              <label className="text-[10px] font-bold text-[#858585] uppercase mb-1.5 block flex items-center gap-1.5">
+                <Frame size={10} className="text-blue-400" /> Aspect Ratio
+              </label>
+              <div className="grid grid-cols-5 gap-1.5">
+                {aspectRatios.map((ratio) => (
+                  <button
+                    key={ratio.value}
+                    onClick={() => setAspectRatio(ratio.value)}
+                    className={`py-1.5 rounded text-[9px] font-bold border transition-all ${
+                      aspectRatio === ratio.value 
+                        ? 'bg-blue-600/20 border-blue-500 text-white' 
+                        : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
+                    }`}
+                  >
+                    {ratio.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
         )}
 
-        <div>
+        <div className="select-none">
           <label className="text-[10px] font-bold text-[#858585] uppercase mb-1 block">
             {mode === 'edit' ? 'Edit Instructions' : 'Generation Prompt'}
           </label>
@@ -143,12 +175,12 @@ const ImageEditorPanel: React.FC = () => {
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={mode === 'edit' ? "e.g. 'Add a neon sunset background'" : "e.g. 'A futuristic cyberpunk cityscape at night, hyper-detailed 4k'"}
             disabled={loading}
-            className="w-full bg-[#3c3c3c] text-white rounded p-3 text-sm outline-none focus:ring-1 focus:ring-purple-500 resize-none min-h-[100px] disabled:opacity-50 border border-[#444]"
+            className="w-full bg-[#3c3c3c] text-white rounded p-3 text-sm outline-none focus:ring-1 focus:ring-purple-500 resize-none min-h-[100px] disabled:opacity-50 border border-[#444] select-text"
           />
         </div>
 
         {error && (
-          <div className="p-3 bg-red-900/30 border border-red-900/50 rounded text-red-400 text-xs flex items-center gap-2">
+          <div className="p-3 bg-red-900/30 border border-red-900/50 rounded text-red-400 text-xs flex items-center gap-2 select-none">
             <AlertCircle size={14} /> {error}
           </div>
         )}
@@ -156,22 +188,22 @@ const ImageEditorPanel: React.FC = () => {
         <button
           onClick={handleProcess}
           disabled={!prompt.trim() || (mode === 'edit' && !image) || loading}
-          className={`w-full py-3 rounded font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+          className={`w-full py-3 rounded font-bold text-sm transition-all flex items-center justify-center gap-2 select-none ${
             mode === 'generate' 
-              ? 'bg-blue-600 hover:bg-blue-500 text-white' 
-              : 'bg-purple-600 hover:bg-purple-500 text-white'
+              ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/10' 
+              : 'bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-500/10'
           } disabled:bg-[#3c3c3c] disabled:opacity-50`}
         >
           {loading ? <Loader2 size={16} className="animate-spin" /> : mode === 'generate' ? <ImagePlus size={16} /> : <Wand2 size={16} />}
           {loading ? 'Processing with Gemini...' : mode === 'generate' ? `Generate ${size} Image` : 'Apply Neural Edit'}
         </button>
 
-        <div className="text-[10px] text-[#858585] italic leading-tight p-3 bg-[#1e1e1e] rounded border border-[#333] flex items-start gap-2">
-          <Maximize size={12} className="flex-shrink-0 mt-0.5" />
+        <div className="text-[10px] text-[#858585] italic leading-tight p-3 bg-[#1e1e1e] rounded border border-[#333] flex items-start gap-2 select-none">
+          <Frame size={12} className="flex-shrink-0 mt-0.5" />
           <span>
             {mode === 'generate' 
-              ? `Gemini 3 Pro Image supports up to 4K resolution. Higher resolutions may take longer to compute.` 
-              : `Nano Banana (Gemini 2.5 Flash Image) is optimized for quick, context-aware image manipulations.`}
+              ? `Gemini 3 Pro Image supports high-fidelity generation with custom dimensions. Higher resolutions may take longer.` 
+              : `Nano Banana (Gemini 2.5 Flash Image) provides fast, context-aware visual edits using localized neural context.`}
           </span>
         </div>
       </div>

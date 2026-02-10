@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, Loader2, Mic, MicOff, X, FileCode } from 'lucide-react';
+import { Sparkles, Loader2, Mic, MicOff, X, FileCode, TestTube } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
 import { collaborationService } from '../services/collaborationService';
 import { RemoteCursor } from '../types';
@@ -15,22 +15,19 @@ interface EditorProps {
 
 const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, remoteCursors }) => {
   const [isRefactoring, setIsRefactoring] = useState(false);
+  const [isGeneratingTests, setIsGeneratingTests] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Broadcast cursor movement
   const handleSelectionChange = () => {
     if (!textareaRef.current) return;
     const { selectionStart, value } = textareaRef.current;
-    
-    // Calculate line and character
     const lines = value.substring(0, selectionStart).split('\n');
     const line = lines.length;
     const ch = lines[lines.length - 1].length;
-    
     collaborationService.broadcastCursor(fileId, line, ch);
   };
 
@@ -48,25 +45,39 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
     }
   };
 
+  const handleGenerateTests = async () => {
+    if (!textareaRef.current) return;
+    const { selectionStart, selectionEnd, value } = textareaRef.current;
+    const selectedCode = selectionStart !== selectionEnd ? value.substring(selectionStart, selectionEnd) : value;
+
+    setIsGeneratingTests(true);
+    try {
+      const tests = await geminiService.generateUnitTests(selectedCode, fileName);
+      if (tests) {
+        // We append tests at the end of the file for simplicity, or we could create a new file
+        onChange(content + '\n\n' + tests);
+      }
+    } catch (err) {
+      console.error("Test generation failed", err);
+    } finally {
+      setIsGeneratingTests(false);
+    }
+  };
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
-
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
       };
-
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         await processAudio(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
-
       mediaRecorder.start();
       setIsRecording(true);
     } catch (err) {
@@ -89,7 +100,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       reader.onloadend = async () => {
         const base64Audio = (reader.result as string).split(',')[1];
         const transcribedCode = await geminiService.dictateCode(base64Audio, blob.type, fileName);
-        
         if (transcribedCode) {
           insertCodeAtCursor(transcribedCode);
         }
@@ -106,13 +116,10 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       onChange(content + '\n' + code);
       return;
     }
-
     const start = textareaRef.current.selectionStart;
     const end = textareaRef.current.selectionEnd;
     const newContent = content.substring(0, start) + code + content.substring(end);
-    
     onChange(newContent);
-    
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
@@ -124,7 +131,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
 
   return (
     <div className="flex-grow flex flex-col h-full bg-[#1e1e1e] relative group overflow-hidden">
-      {/* Tab Bar */}
       <div className="flex bg-[#252526] h-9 border-b border-[#2b2b2b] items-center overflow-x-auto no-scrollbar">
         <div className="flex h-full items-center bg-[#1e1e1e] px-3 border-r border-[#2b2b2b] min-w-[120px] max-w-[200px] border-t-2 border-t-[#007acc] gap-2">
           <FileCode size={14} className="text-blue-400 flex-shrink-0" />
@@ -135,16 +141,15 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
         </div>
       </div>
 
-      {/* Toolbar */}
       <div className="flex bg-[#1e1e1e] px-4 py-1.5 border-b border-[#2b2b2b] justify-between items-center z-10">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-[#858585] font-semibold tracking-wider uppercase opacity-60">Source Controller</span>
           </div>
-          {isDictating && (
+          {(isDictating || isGeneratingTests) && (
             <div className="flex items-center gap-2 text-[10px] text-blue-400 animate-pulse font-mono font-bold">
               <Loader2 size={10} className="animate-spin" />
-              TRANSCRIBING NEURAL AUDIO...
+              {isDictating ? 'TRANSCRIBING NEURAL AUDIO...' : 'GENERATING UNIT TESTS...'}
             </div>
           )}
         </div>
@@ -162,6 +167,15 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             {isRecording ? 'STOP' : 'DICTATE'}
           </button>
           <button 
+            onClick={handleGenerateTests}
+            disabled={isGeneratingTests}
+            className="h-6 bg-[#3c3c3c] hover:bg-[#4c4c4c] text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 border border-[#555]"
+            title="Generate Unit Tests for Selection"
+          >
+            {isGeneratingTests ? <Loader2 size={11} className="animate-spin" /> : <TestTube size={11} className="text-emerald-400" />}
+            GENERATE TESTS
+          </button>
+          <button 
             onClick={handleRefactor}
             disabled={isRefactoring}
             className="h-6 bg-[#007acc] hover:bg-[#006bb3] text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 shadow-md shadow-black/20"
@@ -173,7 +187,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       </div>
       
       <div className="flex-grow flex relative font-mono text-[13px] leading-relaxed p-0 overflow-hidden">
-        {/* Line Numbers */}
         <div className="w-12 bg-[#1e1e1e] text-[#858585] text-right pr-4 pt-4 select-none opacity-40 flex-shrink-0 border-r border-[#2b2b2b]">
           {content.split('\n').map((_, i) => (
             <div key={i} className="h-6">{i + 1}</div>
@@ -192,7 +205,6 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             autoFocus
           />
 
-          {/* Render Remote Cursors */}
           {remoteCursors.map(cursor => (
             <div 
               key={cursor.id}

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package } from 'lucide-react';
+import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio } from 'lucide-react';
 import { SidebarTab } from '../types';
 
 interface ActivityBarProps {
@@ -14,9 +14,11 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
     { id: 'search', icon: <Search size={22} />, label: 'Search' },
     { id: 'git', icon: <GitBranch size={22} />, label: 'Source Control' },
     { id: 'ai', icon: <Sparkles size={22} />, label: 'AI Chat' },
-    { id: 'memory', icon: <Brain size={22} />, label: 'Neural Memory' },
-    { id: 'image', icon: <ImageIcon size={22} />, label: 'Image Editor' },
-    { id: 'distribution', icon: <Package size={22} />, label: 'Distribution' },
+    { id: 'voice', icon: <Radio size={22} />, label: 'Voice Kernel' },
+    { id: 'transcription', icon: <Mic size={22} />, label: 'Transcription' },
+    { id: 'memory', icon: <Brain size={22} />, label: 'Memory' },
+    { id: 'image', icon: <ImageIcon size={22} />, label: 'Vision' },
+    { id: 'distribution', icon: <Package size={22} />, label: 'Package' },
   ];
 
   return (
@@ -33,7 +35,7 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
           title={item.label}
         >
           {activeTab === item.id && (
-            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-white" />
+            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_white]" />
           )}
           <div className={`transition-transform duration-200 ${activeTab === item.id ? 'scale-110' : 'group-hover:scale-110'}`}>
             {item.icon}
@@ -44,13 +46,11 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
       <button 
         onClick={() => setActiveTab('settings')} 
         className="w-full aspect-square flex items-center justify-center text-[#858585] hover:text-white transition-colors"
-        title="Settings"
       >
         <Settings size={22} />
       </button>
       <button 
         className="w-full aspect-square flex items-center justify-center text-[#858585] hover:text-white pb-2 transition-colors"
-        title="Account"
       >
         <User size={22} />
       </button>
