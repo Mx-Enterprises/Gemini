@@ -1,6 +1,6 @@
 
 import React, { useState, useRef } from 'react';
-import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus, ImagePlus, Upload } from 'lucide-react';
+import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus, ImagePlus, Upload, FileArchive, FolderInput, ScanSearch } from 'lucide-react';
 import { FileSystemItem } from '../types';
 
 interface FileExplorerProps {
@@ -12,7 +12,12 @@ interface FileExplorerProps {
   onRenameItem: (id: string, newName: string) => void;
   onUploadAsset: (name: string, content: string, parentId: string | null) => void;
   onMoveItem: (itemId: string, newParentId: string | null) => void;
+  onImportFiles: (importedItems: FileSystemItem[]) => void;
+  onAnalyzeRepo: () => void;
 }
+
+// Import Service locally or pass via props? Better to keep logic clean here, importing service
+import { fileImportService } from '../services/fileImportService';
 
 const FileExplorer: React.FC<FileExplorerProps> = ({
   items,
@@ -22,12 +27,19 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
   onDeleteItem,
   onRenameItem,
   onUploadAsset,
-  onMoveItem
+  onMoveItem,
+  onImportFiles,
+  onAnalyzeRepo
 }) => {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(['root', 'f1']));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const zipInputRef = useRef<HTMLInputElement>(null);
+  
   const [currentUploadParent, setCurrentUploadParent] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -61,6 +73,38 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
         onUploadAsset(file.name, reader.result as string, currentUploadParent);
       };
       reader.readAsDataURL(file);
+    }
+    // Reset input
+    e.target.value = '';
+  };
+
+  const handleFolderUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setIsImporting(true);
+      try {
+        const importedItems = await fileImportService.parseFolderUpload(e.target.files);
+        onImportFiles(importedItems);
+      } catch (err) {
+        console.error("Folder import failed", err);
+      } finally {
+        setIsImporting(false);
+        e.target.value = '';
+      }
+    }
+  };
+
+  const handleZipUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setIsImporting(true);
+      try {
+        const importedItems = await fileImportService.parseZipFile(e.target.files[0]);
+        onImportFiles(importedItems);
+      } catch (err) {
+        console.error("ZIP import failed", err);
+      } finally {
+        setIsImporting(false);
+        e.target.value = '';
+      }
     }
   };
 
@@ -193,31 +237,75 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
       onDragOver={(e) => handleDragOver(e, null)}
       onDrop={(e) => handleDrop(e, null)}
     >
-      <div className="flex items-center justify-between p-4 pb-2">
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] flex items-center gap-2">
-          EXPLORER
-        </h3>
-        <div className="flex gap-0.5">
-          <button onClick={() => onCreateItem('file', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New File">
-            <FilePlus size={14} />
-          </button>
-          <button onClick={() => triggerUpload(null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="Upload Image/Asset">
-            <Upload size={14} />
-          </button>
-          <button onClick={() => onCreateItem('folder', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New Folder">
-            <FolderPlus size={14} />
-          </button>
+      <div className="flex flex-col gap-2 p-4 pb-2 border-b border-[#333]">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] flex items-center gap-2">
+            WORKSPACE {isImporting && <span className="text-blue-400 animate-pulse text-[9px]">(IMPORTING...)</span>}
+          </h3>
+          <div className="flex gap-0.5">
+            <button onClick={() => onCreateItem('file', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New File">
+              <FilePlus size={14} />
+            </button>
+            <button onClick={() => onCreateItem('folder', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New Folder">
+              <FolderPlus size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[#333]">
+           <div className="flex gap-2">
+             <button 
+               onClick={() => folderInputRef.current?.click()}
+               className="flex-1 bg-[#37373d] hover:bg-[#444] text-[#cccccc] hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-[#444] transition-all"
+             >
+                <FolderInput size={12} /> OPEN FOLDER
+             </button>
+             <button 
+               onClick={() => zipInputRef.current?.click()}
+               className="flex-1 bg-[#37373d] hover:bg-[#444] text-[#cccccc] hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-[#444] transition-all"
+             >
+                <FileArchive size={12} /> IMPORT ZIP
+             </button>
+           </div>
+           <button 
+             onClick={onAnalyzeRepo}
+             className="w-full bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-indigo-500/30 transition-all shadow-sm"
+           >
+              <ScanSearch size={12} /> ANALYZE REPOSITORY
+           </button>
         </div>
       </div>
+
       <div className="flex-grow overflow-y-auto custom-scrollbar py-2">
         {renderTree(null)}
       </div>
+      
+      {/* Hidden Inputs */}
       <input 
         type="file" 
         ref={fileInputRef} 
         onChange={handleFileChange} 
         className="hidden" 
         accept="image/*" 
+      />
+      
+      <input
+        type="file"
+        ref={folderInputRef}
+        onChange={handleFolderUpload}
+        className="hidden"
+        // @ts-ignore
+        webkitdirectory="" 
+        directory="" 
+        multiple
+      />
+
+      <input
+        type="file"
+        ref={zipInputRef}
+        onChange={handleZipUpload}
+        className="hidden"
+        accept=".zip"
       />
     </div>
   );

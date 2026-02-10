@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Monitor, Smartphone, Package, Download, Terminal, HardDrive, Cpu, CheckCircle2, Copy, Check } from 'lucide-react';
+import { Monitor, Smartphone, Package, Download, Terminal, HardDrive, Cpu, CheckCircle2, Copy, Check, PlayCircle } from 'lucide-react';
 
 const DistributionPanel: React.FC = () => {
   const [platform, setPlatform] = useState<'desktop' | 'android'>('desktop');
@@ -50,11 +50,26 @@ app.on('window-all-closed', () => {
 }`
   };
 
-  const androidConfig = `{
-  "appId": "com.geministudio.app",
-  "appName": "Gemini Studio",
+  const capacitorConfig = `{
+  "appId": "com.geministudio.neural",
+  "appName": "Gemini Studio Code",
   "webDir": "dist",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "body",
+      "style": "dark",
+      "resizeOnFullScreen": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#1e1e1e"
+    }
+  }
 }`;
 
   return (
@@ -74,7 +89,7 @@ app.on('window-all-closed', () => {
           onClick={() => setPlatform('android')}
           className={`flex-1 py-1.5 text-[10px] font-bold rounded-md transition-all flex items-center justify-center gap-2 ${platform === 'android' ? 'bg-[#37373d] text-white border border-[#444]' : 'text-[#858585] hover:text-white'}`}
         >
-          <Smartphone size={14} /> ANDROID
+          <Smartphone size={14} /> ANDROID APK
         </button>
       </div>
 
@@ -138,14 +153,17 @@ app.on('window-all-closed', () => {
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg relative group">
             <h3 className="text-emerald-400 text-[11px] font-bold flex items-center gap-2 mb-3 uppercase tracking-tighter">
-              <Terminal size={14} /> Capacitor Bridge Config
+              <Terminal size={14} /> Capacitor Config Included
             </h3>
+            <div className="text-[10px] text-[#cccccc] mb-3">
+              The project now includes a <code className="text-emerald-400">capacitor.config.json</code> file.
+            </div>
             <pre className="bg-black/40 p-3 rounded text-[10px] font-mono text-emerald-400 overflow-x-auto mb-4 border border-[#333]">
-              {androidConfig}
+              {capacitorConfig}
             </pre>
             <button 
-              onClick={() => copyToClipboard(androidConfig, 'android')}
-              className="absolute top-12 right-6 p-1.5 bg-[#3c3c3c] hover:bg-[#4c4c4c] text-white rounded transition-all opacity-0 group-hover:opacity-100"
+              onClick={() => copyToClipboard(capacitorConfig, 'android')}
+              className="absolute top-20 right-6 p-1.5 bg-[#3c3c3c] hover:bg-[#4c4c4c] text-white rounded transition-all opacity-0 group-hover:opacity-100"
             >
               {copied === 'android' ? <Check size={12} className="text-green-500" /> : <Copy size={12} />}
             </button>
@@ -156,18 +174,28 @@ app.on('window-all-closed', () => {
               <div className="flex items-center gap-2 text-[10px] text-[#cccccc]">
                 <CheckCircle2 size={12} className="text-emerald-500" /> Hardware Acceleration enabled
               </div>
+              <div className="flex items-center gap-2 text-[10px] text-[#cccccc]">
+                <CheckCircle2 size={12} className="text-emerald-500" /> Splash Screen & Keyboard Configured
+              </div>
             </div>
           </div>
 
           <div className="bg-[#1e1e1e] p-4 rounded-lg border border-[#333]">
-            <h4 className="text-[10px] font-bold text-[#858585] uppercase mb-3">Build Steps</h4>
+            <h4 className="text-[10px] font-bold text-[#858585] uppercase mb-3">Build Steps (APK)</h4>
             <ol className="text-[11px] text-[#cccccc] space-y-3 list-decimal pl-4">
-              <li>Install Capacitor: <code className="text-blue-400">npm install @capacitor/cli</code></li>
-              <li>Initialize: <code className="text-blue-400">npx cap init</code></li>
-              <li>Add platform: <code className="text-blue-400">npx cap add android</code></li>
-              <li>Sync & Open: <code className="text-blue-400">npx cap open android</code></li>
+              <li>Install dependencies: <code className="text-blue-400">npm install @capacitor/core @capacitor/cli @capacitor/android</code></li>
+              <li>Initialize (if needed): <code className="text-blue-400">npx cap init</code></li>
+              <li>Add Android platform: <code className="text-blue-400">npx cap add android</code></li>
+              <li>Build Web Assets: <code className="text-blue-400">npm run build</code></li>
+              <li>Sync to Android: <code className="text-blue-400">npx cap sync</code></li>
+              <li>Open Android Studio: <code className="text-blue-400">npx cap open android</code></li>
+              <li>In Android Studio: <span className="text-emerald-400 font-bold">Build &gt; Build Bundle(s) / APK(s) &gt; Build APK(s)</span></li>
             </ol>
           </div>
+          
+          <button className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20">
+             <Download size={14} /> DOWNLOAD PROJECT AS ZIP
+          </button>
         </div>
       )}
 

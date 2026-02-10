@@ -1,14 +1,17 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff } from 'lucide-react';
+import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff, User, Sparkles } from 'lucide-react';
 import { geminiService, encode, decode, decodeAudioData, VOICES } from '../services/geminiService';
 import { loggerService } from '../services/loggerService';
 import { ChatPersona } from '../types';
 
+const PERSONAS: ChatPersona[] = ['engineer', 'architect', 'hacker', 'root', 'designer', 'tester', 'devops', 'product', 'ato', 'secretary', 'app_dev'];
+
 const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const [isActive, setIsActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [transcription, setTranscription] = useState<{ text: string; isUser: boolean }[]>([]);
+  // Transcription now stores persona for attribution
+  const [transcription, setTranscription] = useState<{ text: string; isUser: boolean; persona?: string }[]>([]);
   const [waveform, setWaveform] = useState<number[]>(new Array(40).fill(2));
   
   // Multimodal States
@@ -16,10 +19,16 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const [isScreenOn, setIsScreenOn] = useState(false);
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
 
-  // Voice Config State
+  // Voice & Persona Config State
   const [showConfig, setShowConfig] = useState(false);
   const [selectedVoice, setSelectedVoice] = useState<string>('Zephyr');
+  const [currentPersona, setCurrentPersona] = useState<ChatPersona>(persona);
   const [isPlayingTest, setIsPlayingTest] = useState(false);
+
+  // Sync prop persona to local state if it changes externally
+  useEffect(() => {
+    setCurrentPersona(persona);
+  }, [persona]);
 
   // Refs
   const sessionRef = useRef<any>(null);
@@ -145,6 +154,9 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   // -------------------------------------------------------------------------
   const startSession = async () => {
     setIsConnecting(true);
+    // Capture the persona active at the start of the session
+    const sessionPersona = currentPersona;
+    
     try {
       audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -168,7 +180,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
           nextStartTimeRef.current = 0;
         },
         onTranscription: (text, isUser) => {
-          setTranscription(prev => [...prev.slice(-10), { text, isUser }]);
+          setTranscription(prev => [...prev.slice(-10), { text, isUser, persona: isUser ? undefined : sessionPersona }]);
         },
         onTurnComplete: () => {},
         onClose: () => {
@@ -178,7 +190,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
           stopVideoStream();
         },
         onError: () => setIsActive(false)
-      }, persona, selectedVoice);
+      }, sessionPersona, selectedVoice);
 
       sessionRef.current = await sessionPromise;
       await processInputAudio(stream);
@@ -206,7 +218,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
     if (isPlayingTest) return;
     setIsPlayingTest(true);
     try {
-      await geminiService.textToSpeech("This is a sample of the neural voice synthesis.", persona, selectedVoice);
+      await geminiService.textToSpeech("This is a sample of the neural voice synthesis.", currentPersona, selectedVoice);
     } finally {
       setIsPlayingTest(false);
     }
@@ -232,6 +244,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
             <button 
                 onClick={() => setShowConfig(!showConfig)}
                 className={`p-1.5 rounded-full border transition-all ${showConfig ? 'bg-white/10 border-white/30 text-white' : 'border-transparent text-[#555] hover:text-white'}`}
+                title="Voice & Persona Configuration"
             >
                 <Settings size={14} />
             </button>
@@ -245,29 +258,51 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
       </div>
 
       {showConfig && (
-        <div className="mb-6 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2">
-            <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-3 flex items-center gap-2">
-                <Speaker size={12} /> Voice Configuration (TTS & Live)
-            </h3>
-            <div className="flex flex-wrap gap-2 mb-4">
-                {VOICES.map(voice => (
-                    <button
-                        key={voice}
-                        onClick={() => setSelectedVoice(voice)}
-                        className={`px-3 py-1.5 rounded text-[10px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
-                    >
-                        {voice}
-                    </button>
-                ))}
+        <div className="mb-6 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2 space-y-4">
+            <div>
+                <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                    <User size={12} /> Target Persona
+                </h3>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {PERSONAS.map(p => (
+                        <button
+                            key={p}
+                            onClick={() => setCurrentPersona(p)}
+                            disabled={isActive}
+                            className={`px-2 py-1.5 rounded text-[9px] font-bold border uppercase transition-all truncate ${currentPersona === p ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'} disabled:opacity-50`}
+                        >
+                            {p}
+                        </button>
+                    ))}
+                </div>
             </div>
-            <button 
-                onClick={testVoice}
-                disabled={isPlayingTest}
-                className="w-full py-2 bg-[#333] hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-            >
-                {isPlayingTest ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
-                TEST NEURAL SYNTHESIS
-            </button>
+
+            <div className="h-px bg-[#333]" />
+
+            <div>
+                <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                    <Speaker size={12} /> Vocal Tone
+                </h3>
+                <div className="flex flex-wrap gap-2 mb-3">
+                    {VOICES.map(voice => (
+                        <button
+                            key={voice}
+                            onClick={() => setSelectedVoice(voice)}
+                            className={`px-3 py-1.5 rounded text-[10px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
+                        >
+                            {voice}
+                        </button>
+                    ))}
+                </div>
+                <button 
+                    onClick={testVoice}
+                    disabled={isPlayingTest}
+                    className="w-full py-2 bg-[#333] hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                    {isPlayingTest ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
+                    TEST NEURAL SYNTHESIS
+                </button>
+            </div>
         </div>
       )}
 
@@ -299,9 +334,14 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 to-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
               {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-400" /> : <Mic size={40} className="text-[#858585] group-hover:text-blue-400 transition-colors" />}
             </div>
-            <p className="text-[10px] text-[#858585] uppercase tracking-widest leading-loose">
-              {isConnecting ? 'Establishing Neural Link...' : 'Tap to initialize real-time interaction'}
-            </p>
+            <div className="flex flex-col gap-1">
+                <p className="text-[10px] text-[#858585] uppercase tracking-widest leading-loose">
+                {isConnecting ? 'Establishing Neural Link...' : 'Tap to initialize real-time interaction'}
+                </p>
+                <div className="text-[9px] text-[#555] font-bold flex items-center justify-center gap-1">
+                    <User size={10} /> {currentPersona.toUpperCase()} <span className="opacity-30">|</span> <Speaker size={10} /> {selectedVoice.toUpperCase()}
+                </div>
+            </div>
           </div>
         ) : (
           <div className="w-full flex flex-col items-center h-full z-10 relative">
@@ -341,15 +381,21 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                  </div>
               )}
               {transcription.map((t, i) => (
-                <div key={i} className={`text-[11px] leading-relaxed flex gap-3 ${t.isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2`}>
-                  <div className={`max-w-[80%] p-2 rounded-lg ${t.isUser ? 'bg-blue-600/20 text-blue-100 rounded-tr-none border border-blue-500/30' : 'bg-emerald-600/20 text-emerald-100 rounded-tl-none border border-emerald-500/30'}`}>
-                     {t.text}
-                  </div>
+                <div key={i} className={`flex flex-col ${t.isUser ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
+                   {!t.isUser && (
+                       <span className="text-[9px] font-bold text-emerald-500 mb-1 ml-1 uppercase flex items-center gap-1">
+                           <Sparkles size={8} /> {t.persona}
+                       </span>
+                   )}
+                   <div className={`text-[11px] leading-relaxed max-w-[85%] p-3 rounded-xl shadow-sm ${t.isUser ? 'bg-blue-600/20 text-blue-100 rounded-tr-none border border-blue-500/30' : 'bg-[#252526] text-emerald-100 rounded-tl-none border border-emerald-500/20'}`}>
+                      {t.text}
+                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="text-[9px] text-[#555] uppercase tracking-widest">
+            <div className="text-[9px] text-[#555] uppercase tracking-widest flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Session Active • Gemini 2.5 Flash Native
             </div>
           </div>

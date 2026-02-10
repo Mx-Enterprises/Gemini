@@ -136,6 +136,19 @@ const App: React.FC = () => {
     setFileSystem(prev => [...prev, newItem]);
   };
 
+  const handleImportFiles = (importedItems: FileSystemItem[]) => {
+    setFileSystem(prev => [...prev, ...importedItems]);
+    loggerService.info('FileSystem', `Imported ${importedItems.length} items from external source.`);
+  };
+
+  const handleAnalyzeRepo = () => {
+    setActiveTab('ai');
+    setChatPersona('architect');
+    setChatInput("Analyze the loaded repository. Identify the project structure, language distribution, key components, and potential architectural improvements.");
+    // We do not auto-send to give the user a moment to review or append to the prompt.
+    loggerService.info('NeuralLink', 'Repository analysis mode engaged.');
+  };
+
   // Helper to generate full paths for agent context
   const getFullPath = (itemId: string, items: FileSystemItem[]): string => {
     const item = items.find(i => i.id === itemId);
@@ -186,7 +199,7 @@ const App: React.FC = () => {
       <div className="flex-grow flex overflow-hidden">
         <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} />
         <div style={{ width: isMobileSimulated ? '0' : sidebarWidth }} className={`h-full bg-[#252526]/50 backdrop-blur-sm flex flex-col border-r border-[#1a1a1a] overflow-hidden relative ${isMobileSimulated ? 'hidden' : ''}`}>
-          {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={handleUploadAsset} onMoveItem={handleMoveItem} />}
+          {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={handleUploadAsset} onMoveItem={handleMoveItem} onImportFiles={handleImportFiles} onAnalyzeRepo={handleAnalyzeRepo} />}
           {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={setActiveFileId} onReplace={(fid, content) => setFileSystem(prev => prev.map(f => f.id === fid ? {...f, content} : f))} />}
           {activeTab === 'memory' && <MemoryPanel />}
           {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
