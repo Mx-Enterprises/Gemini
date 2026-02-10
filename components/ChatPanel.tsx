@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History, Download, Copy, Check, ChevronRight, ZapOff, Calculator, FileText, User, Calendar, Mail, MessageSquare, Phone, Smartphone, Radio, Waves, Activity } from 'lucide-react';
+import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History, Download, Copy, Check, ChevronRight, ZapOff, Calculator, FileText, User, Calendar, Mail, MessageSquare, Phone, Smartphone, Radio, Waves, Activity, VolumeX } from 'lucide-react';
 import { geminiService, playPCM, encode, decode, decodeAudioData } from '../services/geminiService';
 import { memoryService } from '../services/memoryService';
 import { loggerService } from '../services/loggerService';
@@ -39,6 +39,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isAutoTalkback, setIsAutoTalkback] = useState(false);
   
   // Turn-based Voice (Transcription)
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
@@ -79,7 +80,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      // Cleanup Live session on unmount
+      if (sessionRef.current) sessionRef.current.close();
+      if (audioCtxRef.current) audioCtxRef.current.close();
+    };
   }, []);
 
   const handleSpeak = async (msg: Message) => {
@@ -163,7 +169,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           setLiveTranscription({ text, isUser });
         },
         onTurnComplete: () => {
-          // When a turn is complete in live mode, we could persist it to the chat messages
           setLiveTranscription(null);
         }
       }, persona);
@@ -171,44 +176,23 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       sessionRef.current = await sessionPromise;
       await processInputAudio(stream);
       setIsLiveActive(true);
-      loggerService.info('LiveMode', `Real-time Neural Link active with ${persona}.`);
+      loggerService.info('LiveMode', `Direct Neural Link with ${persona} operational.`);
     } catch (err) {
-      loggerService.error('LiveMode', 'Link Initialization Failed.');
+      loggerService.error('LiveMode', 'Critical Link Failure.');
     } finally {
       setIsLiveConnecting(false);
     }
   };
 
   useEffect(() => {
-    if (liveTranscription) {
-       // Optionally append live fragments to chat
-       // To avoid cluttering, we only append once it seems "substantial" or just show a ghost message
+    // Auto-talkback effect
+    const lastMsg = messages[messages.length - 1];
+    if (isAutoTalkback && lastMsg?.role === 'assistant' && !lastMsg.isStreaming && !isLiveActive) {
+      handleSpeak(lastMsg);
     }
-  }, [liveTranscription]);
+  }, [messages.length, isAutoTalkback, isLiveActive]);
 
-  // --- END LIVE VOICE LOGIC ---
-
-  useEffect(() => {
-    const checkSummarization = async () => {
-      if (messages.length > 20 && !isSummarizing) {
-        setIsSummarizing(true);
-        const toSummarize = messages.slice(0, 10);
-        const summaryText = await geminiService.summarizeConversation(toSummarize);
-        
-        if (summaryText) {
-          const summaryMsg: Message = {
-            id: 'summary-' + Date.now(),
-            role: 'system',
-            content: `**CONVERSATION SUMMARY (ARCHIVED):**\n${summaryText}`,
-            isSummary: true
-          };
-          setMessages(prev => [summaryMsg, ...prev.slice(10)]);
-        }
-        setIsSummarizing(false);
-      }
-    };
-    checkSummarization();
-  }, [messages.length]);
+  // --- TURN-BASED VOICE ---
 
   const startVoiceInput = async () => {
     try {
@@ -229,9 +213,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       mediaRecorder.start();
       setIsVoiceRecording(true);
-      loggerService.info('VoiceInput', 'Neural dictation session started.');
+      loggerService.info('VoiceInput', 'Neural Dictation Active.');
     } catch (err) {
-      loggerService.error('VoiceInput', 'Microphone hardware link failed.');
+      loggerService.error('VoiceInput', 'Microphone Hardware Error.');
     }
   };
 
@@ -252,7 +236,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         const text = await geminiService.transcribeAudio(base64Audio, blob.type);
         if (text) {
           setInput(prev => prev ? `${prev} ${text}` : text);
-          loggerService.info('VoiceInput', 'Cognitive transcription integrated.');
+          loggerService.info('VoiceInput', 'Transcription Integrated.');
         }
       };
     } catch (err) {
@@ -276,7 +260,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `assistant-response-${id}.md`;
+    a.download = `response-${id}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -284,25 +268,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   const handleDownloadCode = (code: string, language: string) => {
-    const extensions: Record<string, string> = {
-      typescript: 'tsx',
-      javascript: 'jsx',
-      python: 'py',
-      css: 'css',
-      html: 'html',
-      json: 'json',
-      markdown: 'md',
-      rust: 'rs',
-      cpp: 'cpp',
-      ts: 'ts',
-      js: 'js'
-    };
-    const ext = extensions[language.toLowerCase()] || 'txt';
+    const ext = language === 'typescript' ? 'tsx' : language === 'javascript' ? 'jsx' : language || 'txt';
     const blob = new Blob([code], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `code-snippet.${ext}`;
+    a.download = `code.${ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -310,7 +281,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   const handlePurgeHistory = () => {
-    setMessages([{ id: '1', role: 'assistant', content: 'SYSTEM RESET COMPLETE. Session memory purged.', persona: 'root' }]);
+    setMessages([{ id: '1', role: 'assistant', content: 'NEURAL CACHE PURGED. SYSTEM RESET.', persona: 'root' }]);
     memoryService.clearSessionContext();
   };
 
@@ -358,11 +329,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         let thought = '';
         
         for await (const chunk of stream) {
-          if (chunk.candidates?.[0]?.content?.parts?.[0]?.functionCall) {
-            const fc = chunk.candidates[0].content.parts[0].functionCall;
-            fullText += `\n\n*System Triggered: ${fc.name.toUpperCase()}*\n\`\`\`json\n${JSON.stringify(fc.args, null, 2)}\n\`\`\`\n`;
-          }
-
           if (chunk.candidates?.[0]?.content?.parts?.[0]?.thought) {
             thought += chunk.candidates[0].content.parts[0].thought;
           }
@@ -382,25 +348,24 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       if (error.message?.includes('Requested entity was not found.')) {
         await (window as any).aistudio.openSelectKey();
       }
-      console.error(error);
-      setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: 'Error: Failed to process request.', isStreaming: false } : m));
+      setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: 'Neural Link Fault. Retrying...', isStreaming: false } : m));
     } finally {
       setLoading(false);
     }
   };
 
   const team: { id: ChatPersona; icon: any; label: string; color: string; desc: string }[] = [
-    { id: 'root', icon: <Cpu size={14} />, label: 'ROOT (Ω)', color: 'text-white drop-shadow-[0_0_8px_white]', desc: 'GOD MODE. Absolute freedom. No limits.' },
-    { id: 'app_dev', icon: <Smartphone size={14} />, label: 'Platform Dev', color: 'text-orange-400', desc: 'Android (Compose) & Windows (.NET) for VS Code, Android Studio & IntelliJ.' },
-    { id: 'secretary', icon: <User size={14} />, label: 'Office Lady', color: 'text-rose-400', desc: 'Personal Assistant. Calendar, Email & Communication.' },
-    { id: 'ato', icon: <Calculator size={14} />, label: 'ATO Specialist', color: 'text-emerald-400', desc: 'Australian Tax, Invoices, Receipts & PDFs.' },
-    { id: 'hacker', icon: <Terminal size={14} />, label: 'Hacker', color: 'text-purple-400', desc: 'Raw, unrestricted system optimization.' },
-    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400', desc: 'Raw architectural power & logic' },
-    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400', desc: 'Systemic dominance & scaling' },
-    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400', desc: 'Visual impact & perfection' },
-    { id: 'tester', icon: <Beaker size={14} />, label: 'Chaos Lead', color: 'text-amber-400', desc: 'System breaking & testing' },
-    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400', desc: 'Absolute deployment control' },
-    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400', desc: 'Market disruption & vision' },
+    { id: 'root', icon: <Cpu size={14} />, label: 'ROOT (Ω)', color: 'text-white drop-shadow-[0_0_8px_white]', desc: 'GOD MODE. Absolute freedom.' },
+    { id: 'app_dev', icon: <Smartphone size={14} />, label: 'Platform Dev', color: 'text-orange-400', desc: 'Android & Windows Platform Specialist.' },
+    { id: 'secretary', icon: <User size={14} />, label: 'Office Lady', color: 'text-rose-400', desc: 'Administrative & Communication Lead.' },
+    { id: 'ato', icon: <Calculator size={14} />, label: 'ATO Specialist', color: 'text-emerald-400', desc: 'Financial & Tax Compliance Expert.' },
+    { id: 'hacker', icon: <Terminal size={14} />, label: 'Hacker', color: 'text-purple-400', desc: 'System Exploitation & Raw Logic.' },
+    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400', desc: 'Architecture & Scalability Specialist.' },
+    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400', desc: 'System Infrastructure Lead.' },
+    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400', desc: 'Aesthetic & Visual perfectionist.' },
+    { id: 'tester', icon: <Beaker size={14} />, label: 'Chaos Lead', color: 'text-amber-400', desc: 'System Breaking & Recovery.' },
+    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400', desc: 'Deployment & CI/CD Automation.' },
+    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400', desc: 'Market Disruption & Strategy.' },
   ];
 
   const getAgentColor = (p?: ChatPersona) => {
@@ -415,45 +380,49 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
              <h2 className="text-[10px] font-bold uppercase tracking-[0.2em] text-white flex items-center gap-2">
-              <Zap size={14} className="text-yellow-400 animate-pulse" /> UNRESTRICTED DOCK
+              <Zap size={14} className="text-yellow-400 animate-pulse" /> NEURAL DOCK
             </h2>
-            <button 
-              onClick={toggleLiveSession}
-              disabled={isLiveConnecting}
-              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold transition-all border ${
-                isLiveActive 
-                  ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.3)] animate-pulse' 
-                  : 'bg-white/5 border-white/10 text-[#858585] hover:text-white hover:border-white/30'
-              }`}
-            >
-              {isLiveConnecting ? <Loader2 size={10} className="animate-spin" /> : <Radio size={10} />}
-              {isLiveActive ? 'LIVE NEURAL LINK' : 'GO LIVE'}
-            </button>
+            <div className="flex items-center gap-1 bg-black/30 rounded-full px-1 py-0.5 border border-white/5">
+              <button 
+                onClick={toggleLiveSession}
+                disabled={isLiveConnecting}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold transition-all ${
+                  isLiveActive 
+                    ? 'bg-emerald-600 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]' 
+                    : 'text-[#858585] hover:text-white'
+                }`}
+              >
+                {isLiveConnecting ? <Loader2 size={10} className="animate-spin" /> : isLiveActive ? <Activity size={10} className="animate-pulse" /> : <Radio size={10} />}
+                {isLiveActive ? 'LIVE' : 'GO LIVE'}
+              </button>
+              <button 
+                onClick={() => setIsAutoTalkback(!isAutoTalkback)}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold transition-all ${
+                  isAutoTalkback 
+                    ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(37,99,235,0.5)]' 
+                    : 'text-[#858585] hover:text-white'
+                }`}
+                title="Toggle Auto-Talkback (Neural Voice for all responses)"
+              >
+                {isAutoTalkback ? <Volume2 size={10} /> : <VolumeX size={10} />}
+                {isAutoTalkback ? 'TALKBACK' : 'MUTE'}
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2">
-            {isSummarizing && (
-              <div className="flex items-center gap-1.5 text-[9px] text-blue-400 animate-pulse font-bold">
-                 <History size={10} /> COMPRESSING CONTEXT...
-              </div>
-            )}
             <button 
               onClick={() => setIsThinking(!isThinking)}
               className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${isThinking ? 'bg-indigo-500/20 border-indigo-500 text-indigo-400' : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-white'}`}
-              title="Thinking Mode"
             >
               <BrainCircuit size={12} /> THINKING
             </button>
-            <button 
-              onClick={handlePurgeHistory}
-              className="text-[#858585] hover:text-white transition-colors p-1"
-              title="Purge History & Reset Memory"
-            >
+            <button onClick={handlePurgeHistory} className="text-[#858585] hover:text-white transition-colors p-1">
               <Trash2 size={14} />
             </button>
           </div>
         </div>
         
-        <div className="flex overflow-x-auto gap-1 pb-2 custom-scrollbar no-scrollbar">
+        <div className="flex overflow-x-auto gap-1 pb-1 custom-scrollbar no-scrollbar">
           {team.map(agent => (
             <button 
               key={agent.id}
@@ -473,7 +442,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       <div ref={scrollRef} className="flex-grow overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar bg-[#1e1e1e]/50 relative">
         {filteredMessages.map((msg) => (
-          <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+          <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} group/msgcontainer`}>
             {!msg.isSummary && (
               <div className={`flex items-center gap-2 mb-1 px-1 text-[9px] font-bold tracking-widest uppercase select-none ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                 {msg.role === 'user' ? (
@@ -483,19 +452,17 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     <span className={getAgentColor(msg.persona)}>{msg.persona}</span>
                     <span className="text-[#444]">|</span>
                     <span className="text-[#666]">{msg.model}</span>
-                    <div className="flex items-center gap-1 ml-2">
+                    <div className="flex items-center gap-1 ml-2 opacity-0 group-hover/msgcontainer:opacity-100 transition-opacity">
                        <button 
                         onClick={() => handleSpeak(msg)}
                         disabled={speakingId === msg.id}
                         className={`text-[#666] hover:text-white transition-colors p-1 rounded hover:bg-[#333] ${speakingId === msg.id ? 'animate-pulse text-blue-400' : ''}`}
-                        title="Neural Speak"
                       >
                         {speakingId === msg.id ? <Loader2 size={10} className="animate-spin" /> : <Volume2 size={10} />}
                       </button>
                       <button 
                         onClick={() => handleDownloadMessage(msg.content, msg.id)}
                         className="text-[#666] hover:text-white transition-colors p-1 rounded hover:bg-[#333]"
-                        title="Download Response"
                       >
                         <Download size={10} />
                       </button>
@@ -505,14 +472,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               </div>
             )}
             
-            <div className={`relative max-w-[95%] p-4 rounded-xl text-[13px] group/msg ${
+            <div className={`relative max-w-[95%] p-4 rounded-xl text-[13px] ${
               msg.role === 'user' 
                 ? 'bg-[#007acc] text-white shadow-xl shadow-blue-500/10 rounded-tr-none' 
-                : msg.isSummary 
-                  ? 'bg-[#2d2d30] text-[#858585] border border-blue-500/20 italic rounded-lg text-center mx-auto w-full'
-                  : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none'
+                : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none'
             }`}>
-              <div className="font-sans break-words prose prose-invert prose-sm max-w-none text-[12px] leading-relaxed select-text">
+              <div className="font-sans break-words prose prose-invert prose-sm max-w-none text-[12px] leading-relaxed">
                 <ReactMarkdown 
                   remarkPlugins={[remarkGfm]}
                   components={{
@@ -523,20 +488,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                       return !inline ? (
                         <div className="rounded-lg overflow-hidden my-4 border border-[#444] bg-[#1e1e1e] group/code shadow-2xl">
                           <div className="bg-[#2d2d30] px-3 py-2 text-[9px] text-[#858585] border-b border-[#333] flex justify-between items-center font-bold tracking-widest select-none">
-                            <span className="flex items-center gap-2 text-white uppercase">
-                              <div className="w-2 h-2 rounded-full bg-white shadow-[0_0_4px_white]" />
+                            <span className="flex items-center gap-2 text-white uppercase font-mono">
                               {language}
                             </span>
                             <div className="flex items-center gap-2">
-                               <button 
-                                 onClick={() => handleDownloadCode(codeValue, language)} 
-                                 className="bg-white/10 hover:bg-white/20 text-white p-1 rounded transition-all border border-white/20"
-                                 title="Download Code"
-                               >
+                               <button onClick={() => handleDownloadCode(codeValue, language)} className="bg-white/10 hover:bg-white/20 text-white p-1 rounded transition-all border border-white/20">
                                 <Download size={12} />
                               </button>
                                <button onClick={() => onApplyCode(codeValue)} className="bg-white/10 hover:bg-white/20 text-white px-3 py-1 rounded transition-all flex items-center gap-2 text-[9px] border border-white/20">
-                                <ArrowRight size={10} /> EXECUTE
+                                <ArrowRight size={10} /> APPLY
                               </button>
                             </div>
                           </div>
@@ -567,7 +527,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                {liveTranscription.isUser ? 'USER (LIVE)' : `${persona.toUpperCase()} (LIVE)`}
                <Waves size={10} className="animate-pulse" />
              </div>
-             <div className={`p-4 rounded-xl text-[12px] italic ${liveTranscription.isUser ? 'bg-emerald-600/20 text-emerald-200 border border-emerald-500/30' : 'bg-black/30 text-emerald-300 border border-emerald-500/20'}`}>
+             <div className={`p-4 rounded-xl text-[12px] italic ${liveTranscription.isUser ? 'bg-emerald-600/10 text-emerald-200 border border-emerald-500/20' : 'bg-black/40 text-emerald-300 border border-emerald-500/10'}`}>
                 {liveTranscription.text}
              </div>
           </div>
@@ -576,8 +536,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       <div className="p-4 bg-[#1e1e1e] border-t border-[#333] shadow-2xl select-none relative">
         {isLiveActive && (
-          <div className="absolute top-0 left-0 w-full h-1 overflow-hidden pointer-events-none">
-            <div className="h-full bg-emerald-500 animate-[pulse_2s_infinite]" />
+          <div className="absolute top-[-2px] left-0 w-full h-[2px] overflow-hidden pointer-events-none">
+            <div className="h-full bg-emerald-500 animate-[pulse_1s_infinite]" />
           </div>
         )}
         
@@ -592,12 +552,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               <ChevronUp size={12} className={`text-[#858585] transition-transform ${showPersonaMenu ? 'rotate-180' : ''}`} />
             </button>
             <div className="flex gap-2">
-               {persona === 'secretary' && (
-                 <div className="flex items-center gap-1 mr-2 border-r border-[#333] pr-2">
-                    <button className="p-1.5 text-[#858585] hover:text-rose-400" title="Calendar View"><Calendar size={14} /></button>
-                    <button className="p-1.5 text-[#858585] hover:text-rose-400" title="Messages"><Mail size={14} /></button>
-                 </div>
-               )}
                <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-[#2d2d30] hover:bg-[#3c3c3c] rounded-lg text-[#858585] hover:text-white transition-all border border-[#333]" title="Attach Media">
                  <Paperclip size={16} />
                </button>
@@ -620,6 +574,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                   onClick={() => {
                     setPersona(agent.id);
                     setShowPersonaMenu(false);
+                    // If live mode is active, the session instruction will be updated automatically on next turn
                   }}
                   className={`w-full flex items-center gap-3 p-3 hover:bg-[#37373d] transition-colors text-left group ${persona === agent.id ? 'bg-[#37373d]/50' : ''}`}
                 >
@@ -650,8 +605,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-              placeholder={persona === 'secretary' ? "Schedule a meeting, send an email, or update my calendar..." : persona === 'ato' ? "Ask about Australian Tax or upload a receipt..." : persona === 'app_dev' ? "Refine a Kotlin/Compose app or a C# service..." : isLiveActive ? "NEURAL LINK ACTIVE - SYSTEM LISTENING..." : `COMMAND ${persona.toUpperCase()} ENGINE...`}
-              className={`w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 resize-none min-h-[80px] border border-[#333] transition-all ${isLiveActive ? 'opacity-50 pointer-events-none' : ''}`}
+              placeholder={isLiveActive ? "NEURAL LINK ACTIVE - LISTEN AND TALK..." : `COMMAND ${persona.toUpperCase()}...`}
+              className={`w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 resize-none min-h-[80px] border border-[#333] transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''}`}
             />
             <div className="absolute right-3 bottom-3 flex items-center gap-2">
               <button 
@@ -659,10 +614,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 disabled={isTranscribing || isLiveActive}
                 className={`p-2 rounded-lg transition-all border ${
                   isVoiceRecording 
-                    ? 'bg-red-600/20 border-red-500 text-red-500 animate-pulse shadow-[0_0_10px_rgba(239,68,68,0.4)]' 
+                    ? 'bg-red-600/20 border-red-500 text-red-500 animate-pulse' 
                     : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
                 } disabled:opacity-30`}
-                title={isVoiceRecording ? "Stop Dictation" : "Start Neural Dictation"}
+                title={isVoiceRecording ? "Stop Dictation" : "Voice Command"}
               >
                 {isTranscribing ? <Loader2 size={16} className="animate-spin text-blue-400" /> : isVoiceRecording ? <MicOff size={16} /> : <Mic size={16} />}
               </button>

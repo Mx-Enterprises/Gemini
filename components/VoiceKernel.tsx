@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves } from 'lucide-react';
-import { geminiService, encode, decode, decodeAudioData } from '../services/geminiService';
+import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play } from 'lucide-react';
+import { geminiService, encode, decode, decodeAudioData, VOICES } from '../services/geminiService';
 import { loggerService } from '../services/loggerService';
 import { ChatPersona } from '../types';
 
@@ -9,13 +9,29 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const [isActive, setIsActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [transcription, setTranscription] = useState<{ text: string; isUser: boolean }[]>([]);
-  const [waveform, setWaveform] = useState<number[]>(new Array(50).fill(2));
+  const [waveform, setWaveform] = useState<number[]>(new Array(40).fill(2));
   
+  // Multimodal States
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  const [isScreenOn, setIsScreenOn] = useState(false);
+  const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
+
+  // Voice Config State
+  const [showConfig, setShowConfig] = useState(false);
+  const [selectedVoice, setSelectedVoice] = useState<string>('Zephyr');
+  const [isPlayingTest, setIsPlayingTest] = useState(false);
+
+  // Refs
   const sessionRef = useRef<any>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const nextStartTimeRef = useRef(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  // -------------------------------------------------------------------------
+  // AUDIO INPUT LOGIC
+  // -------------------------------------------------------------------------
   const processInputAudio = useCallback(async (stream: MediaStream) => {
     if (!sessionRef.current) return;
     const inputCtx = new AudioContext({ sampleRate: 16000 });
@@ -33,7 +49,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
       }
       
       // Update visual waveform
-      setWaveform(prev => [...prev.slice(1), Math.min(20, sum * 10) + 2]);
+      setWaveform(prev => [...prev.slice(1), Math.min(24, sum * 15) + 3]);
 
       const pcmBlob = {
         data: encode(new Uint8Array(int16.buffer)),
@@ -55,6 +71,78 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
     };
   }, []);
 
+  // -------------------------------------------------------------------------
+  // VIDEO / SCREEN INPUT LOGIC
+  // -------------------------------------------------------------------------
+  const stopVideoStream = () => {
+    if (videoStream) {
+      videoStream.getTracks().forEach(track => track.stop());
+      setVideoStream(null);
+    }
+    setIsCameraOn(false);
+    setIsScreenOn(false);
+  };
+
+  const startCamera = async () => {
+    stopVideoStream();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      setVideoStream(stream);
+      setIsCameraOn(true);
+    } catch (e) {
+      console.error(e);
+      loggerService.error('Multimodal', 'Camera Access Denied');
+    }
+  };
+
+  const startScreen = async () => {
+    stopVideoStream();
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: 1280, height: 720 } });
+      setVideoStream(stream);
+      setIsScreenOn(true);
+    } catch (e) {
+      console.error(e);
+      loggerService.error('Multimodal', 'Screen Share Failed');
+    }
+  };
+
+  useEffect(() => {
+    if (videoRef.current && videoStream) {
+      videoRef.current.srcObject = videoStream;
+    }
+  }, [videoStream]);
+
+  // Frame Capture Loop
+  useEffect(() => {
+    let interval: number;
+    if (isActive && videoStream && sessionRef.current) {
+      interval = window.setInterval(() => {
+        if (!canvasRef.current || !videoRef.current) return;
+        const ctx = canvasRef.current.getContext('2d');
+        if (!ctx) return;
+
+        canvasRef.current.width = videoRef.current.videoWidth;
+        canvasRef.current.height = videoRef.current.videoHeight;
+        ctx.drawImage(videoRef.current, 0, 0);
+        
+        const base64 = canvasRef.current.toDataURL('image/jpeg', 0.5).split(',')[1];
+        
+        sessionRef.current.sendRealtimeInput({
+            media: {
+                mimeType: 'image/jpeg',
+                data: base64
+            }
+        });
+      }, 500); // 2 FPS is typically sufficient for LLM vision context
+    }
+    return () => clearInterval(interval);
+  }, [isActive, videoStream]);
+
+
+  // -------------------------------------------------------------------------
+  // SESSION LOGIC
+  // -------------------------------------------------------------------------
   const startSession = async () => {
     setIsConnecting(true);
     try {
@@ -83,7 +171,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
           setTranscription(prev => [...prev.slice(-10), { text, isUser }]);
         },
         onTurnComplete: () => {}
-      }, persona);
+      }, persona, selectedVoice);
 
       sessionRef.current = await sessionPromise;
       await processInputAudio(stream);
@@ -99,27 +187,109 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
     if (sessionRef.current) sessionRef.current.close();
     setIsActive(false);
     setTranscription([]);
+    stopVideoStream();
+    
+    if (audioCtxRef.current) {
+        audioCtxRef.current.close();
+        audioCtxRef.current = null;
+    }
   };
 
+  const testVoice = async () => {
+    if (isPlayingTest) return;
+    setIsPlayingTest(true);
+    try {
+      await geminiService.textToSpeech("This is a sample of the neural voice synthesis.", persona, selectedVoice);
+    } finally {
+      setIsPlayingTest(false);
+    }
+  };
+
+  const features = [
+    { icon: <MessageSquare size={16} className="text-blue-400" />, title: "Natural Conversation", desc: "Free-flowing, back-and-forth, human-like voice interactions." },
+    { icon: <Zap size={16} className="text-yellow-400" />, title: "Interruption/Barge-in", desc: "Users can speak over the AI to change the topic or add details." },
+    { icon: <Layers size={16} className="text-emerald-400" />, title: "Multimodal Capabilities", desc: "The 'Live' experience can incorporate screen sharing or camera usage." },
+    { icon: <Code size={16} className="text-purple-400" />, title: "Developer API", desc: "Supported by Gemini Live API using the Gemini 2.5 Flash Native Audio model." },
+    { icon: <Activity size={16} className="text-red-400" />, title: "Gemini Live API", desc: "Low-latency, real-time voice/video using WebSocket connections." },
+    { icon: <Speaker size={16} className="text-pink-400" />, title: "Gemini-TTS", desc: "Separate capability for generating and customizing AI voice output." }
+  ];
+
   return (
-    <div className="flex flex-col h-full bg-[#1e1e1e] p-6 text-white font-mono overflow-hidden">
-      <div className="flex items-center justify-between mb-8">
+    <div className="flex flex-col h-full bg-[#1e1e1e] p-6 text-white font-mono overflow-y-auto custom-scrollbar relative">
+      <div className="flex items-center justify-between mb-6 shrink-0 z-10">
         <h2 className="text-xs font-bold tracking-[0.3em] uppercase flex items-center gap-3">
           <Waves className={`text-blue-400 ${isActive ? 'animate-pulse' : ''}`} size={18} />
           Neural Voice Kernel
         </h2>
-        {isActive && (
-          <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-            <span className="text-[9px] text-emerald-400 font-bold uppercase">Live Link Active</span>
-          </div>
-        )}
+        <div className="flex gap-2">
+            <button 
+                onClick={() => setShowConfig(!showConfig)}
+                className={`p-1.5 rounded-full border transition-all ${showConfig ? 'bg-white/10 border-white/30 text-white' : 'border-transparent text-[#555] hover:text-white'}`}
+            >
+                <Settings size={14} />
+            </button>
+            {isActive && (
+            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                <span className="text-[9px] text-emerald-400 font-bold uppercase">Live</span>
+            </div>
+            )}
+        </div>
       </div>
 
-      <div className="flex-grow flex flex-col items-center justify-center relative bg-black/20 rounded-2xl border border-white/5 shadow-inner p-8">
+      {showConfig && (
+        <div className="mb-6 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2">
+            <h3 className="text-[10px] font-bold uppercase text-[#858585] mb-3 flex items-center gap-2">
+                <Speaker size={12} /> Voice Configuration (TTS & Live)
+            </h3>
+            <div className="flex flex-wrap gap-2 mb-4">
+                {VOICES.map(voice => (
+                    <button
+                        key={voice}
+                        onClick={() => setSelectedVoice(voice)}
+                        className={`px-3 py-1.5 rounded text-[10px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
+                    >
+                        {voice}
+                    </button>
+                ))}
+            </div>
+            <button 
+                onClick={testVoice}
+                disabled={isPlayingTest}
+                className="w-full py-2 bg-[#333] hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            >
+                {isPlayingTest ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
+                TEST NEURAL SYNTHESIS
+            </button>
+        </div>
+      )}
+
+      <div className="flex-grow flex flex-col items-center justify-center relative bg-black/20 rounded-2xl border border-white/5 shadow-inner p-8 mb-8 min-h-[400px] overflow-hidden">
+        
+        {/* Hidden Canvas for Frame Processing */}
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Video Preview Layer */}
+        {(isCameraOn || isScreenOn) && isActive && (
+             <div className="absolute inset-0 z-0">
+                 <video 
+                    ref={videoRef} 
+                    autoPlay 
+                    muted 
+                    playsInline 
+                    className="w-full h-full object-cover opacity-30"
+                 />
+                 <div className="absolute top-4 left-4 flex items-center gap-2 px-2 py-1 bg-black/50 rounded backdrop-blur-sm">
+                    {isCameraOn ? <Video size={10} className="text-emerald-400" /> : <Monitor size={10} className="text-blue-400" />}
+                    <span className="text-[9px] font-bold text-white uppercase tracking-wider">Vision Stream Active</span>
+                 </div>
+             </div>
+        )}
+
         {!isActive ? (
-          <div className="text-center group">
-            <div className="w-24 h-24 rounded-full bg-[#2d2d30] border border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer" onClick={startSession}>
+          <div className="text-center group z-10">
+            <div className="w-24 h-24 rounded-full bg-[#2d2d30] border border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer shadow-[0_0_30px_rgba(0,0,0,0.5)] relative overflow-hidden" onClick={startSession}>
+               <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 to-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
               {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-400" /> : <Mic size={40} className="text-[#858585] group-hover:text-blue-400 transition-colors" />}
             </div>
             <p className="text-[10px] text-[#858585] uppercase tracking-widest leading-loose">
@@ -127,48 +297,68 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
             </p>
           </div>
         ) : (
-          <div className="w-full flex flex-col items-center">
-            <div className="flex items-end gap-1 h-24 mb-12">
+          <div className="w-full flex flex-col items-center h-full z-10 relative">
+             {/* Multimodal Controls */}
+            <div className="absolute top-0 right-0 flex gap-2">
+              <button 
+                onClick={isCameraOn ? stopVideoStream : startCamera} 
+                className={`p-2 rounded-full border transition-all ${isCameraOn ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-[#1e1e1e]/80 border-[#333] text-[#555] hover:text-white backdrop-blur-md'}`}
+                title="Toggle Camera (Multimodal)"
+              >
+                {isCameraOn ? <Video size={14} /> : <Video size={14} className="opacity-50" />}
+              </button>
+              <button 
+                onClick={isScreenOn ? stopVideoStream : startScreen} 
+                className={`p-2 rounded-full border transition-all ${isScreenOn ? 'bg-blue-500/20 border-blue-500 text-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-[#1e1e1e]/80 border-[#333] text-[#555] hover:text-white backdrop-blur-md'}`}
+                title="Share Screen (Multimodal)"
+              >
+                 {isScreenOn ? <Monitor size={14} /> : <Monitor size={14} className="opacity-50" />}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 h-32 mb-8 w-full justify-center">
               {waveform.map((h, i) => (
-                <div key={i} className="w-1.5 bg-blue-500/60 rounded-full transition-all duration-75" style={{ height: `${h * 5}%` }} />
+                <div key={i} className={`w-1.5 rounded-full transition-all duration-75 ${i % 2 === 0 ? 'bg-blue-500' : 'bg-purple-500'}`} style={{ height: `${h * 4}%`, opacity: Math.max(0.2, h / 20) }} />
               ))}
             </div>
             
-            <div className="w-full space-y-3 max-h-48 overflow-y-auto custom-scrollbar px-4 opacity-80">
+            <div className="w-full space-y-3 flex-grow overflow-y-auto custom-scrollbar px-4 mb-4 bg-black/40 backdrop-blur-sm rounded-lg p-4 border border-white/5 shadow-2xl">
+              {transcription.length === 0 && (
+                 <div className="text-center text-[#555] text-[10px] italic mt-10 flex flex-col items-center gap-2">
+                    <Loader2 size={16} className="animate-spin opacity-50" />
+                    Listening for input...
+                 </div>
+              )}
               {transcription.map((t, i) => (
-                <div key={i} className={`text-[11px] leading-relaxed ${t.isUser ? 'text-blue-300 italic' : 'text-emerald-300'}`}>
-                  <span className="opacity-40 mr-2">[{t.isUser ? 'USER' : 'AI'}]</span>
-                  {t.text}
+                <div key={i} className={`text-[11px] leading-relaxed flex gap-3 ${t.isUser ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2`}>
+                  <div className={`max-w-[80%] p-2 rounded-lg ${t.isUser ? 'bg-blue-600/20 text-blue-100 rounded-tr-none border border-blue-500/30' : 'bg-emerald-600/20 text-emerald-100 rounded-tl-none border border-emerald-500/30'}`}>
+                     {t.text}
+                  </div>
                 </div>
               ))}
             </div>
 
-            <button onClick={stopSession} className="mt-8 px-8 py-3 bg-red-600/20 border border-red-500/30 rounded-full text-[10px] font-bold text-red-400 hover:bg-red-600/30 transition-all flex items-center gap-2">
+            <button onClick={stopSession} className="px-8 py-3 bg-red-600/20 border border-red-500/30 rounded-full text-[10px] font-bold text-red-400 hover:bg-red-600/30 transition-all flex items-center gap-2 shadow-[0_0_20px_rgba(220,38,38,0.2)]">
               <MicOff size={14} /> DISCONNECT KERNEL
             </button>
           </div>
         )}
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-4">
-        <div className="p-4 bg-[#252526] rounded-xl border border-white/5">
-          <div className="flex items-center gap-2 mb-2 text-blue-400">
-            <BrainCircuit size={14} />
-            <span className="text-[10px] font-bold uppercase">Synapse Mode</span>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0 z-10">
+        {features.map((feat, i) => (
+          <div key={i} className="bg-[#252526] p-3 rounded-lg border border-white/5 hover:border-white/10 transition-colors group">
+            <div className="flex items-center gap-2 mb-1.5">
+              <div className="p-1.5 rounded bg-black/30 group-hover:scale-110 transition-transform">
+                {feat.icon}
+              </div>
+              <span className="text-[10px] font-bold uppercase text-[#e1e1e1]">{feat.title}</span>
+            </div>
+            <p className="text-[9px] text-[#858585] leading-relaxed">
+              {feat.desc}
+            </p>
           </div>
-          <p className="text-[10px] text-[#858585] leading-relaxed italic">
-            Active file context is being streamed to the neural layer every 5 seconds.
-          </p>
-        </div>
-        <div className="p-4 bg-[#252526] rounded-xl border border-white/5">
-          <div className="flex items-center gap-2 mb-2 text-purple-400">
-            <Activity size={14} />
-            <span className="text-[10px] font-bold uppercase">Latency Opt</span>
-          </div>
-          <p className="text-[10px] text-[#858585] leading-relaxed italic">
-            Using native PCM 16kHz uplink for sub-200ms cognitive response.
-          </p>
-        </div>
+        ))}
       </div>
     </div>
   );

@@ -6,6 +6,22 @@ import { File, ChatPersona, Message } from "../types";
 
 const getAI = () => new GoogleGenAI({ apiKey: process.env.API_KEY as string });
 
+export const VOICES = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Aoede', 'Helios', 'Marcus', 'Orpheus'];
+
+const personaToVoice: Record<ChatPersona, string> = {
+  engineer: 'Puck',
+  root: 'Fenrir',
+  secretary: 'Kore',
+  designer: 'Zephyr',
+  architect: 'Charon',
+  hacker: 'Fenrir',
+  ato: 'Kore',
+  app_dev: 'Puck',
+  tester: 'Fenrir',
+  devops: 'Charon',
+  product: 'Zephyr'
+};
+
 const OFFICE_LADY_TOOLS: FunctionDeclaration[] = [
   {
     name: 'manage_calendar',
@@ -29,13 +45,14 @@ export const geminiService = {
     onInterrupted: () => void;
     onTranscription: (text: string, isUser: boolean) => void;
     onTurnComplete: () => void;
-  }, persona: ChatPersona = 'engineer') {
+  }, persona: ChatPersona = 'engineer', voiceOverride?: string) {
     const ai = getAI();
+    const voiceName = voiceOverride || personaToVoice[persona] || 'Zephyr';
     
     return ai.live.connect({
       model: 'gemini-2.5-flash-native-audio-preview-12-2025',
       callbacks: {
-        onopen: () => loggerService.info('VoiceKernel', 'Neural Voice Link Established.'),
+        onopen: () => loggerService.info('VoiceKernel', `Neural Link established with ${persona} [Voice: ${voiceName}].`),
         onmessage: async (message: LiveServerMessage) => {
           if (message.serverContent?.modelTurn?.parts[0]?.inlineData?.data) {
             callbacks.onAudio(message.serverContent.modelTurn.parts[0].inlineData.data);
@@ -53,13 +70,13 @@ export const geminiService = {
             callbacks.onTurnComplete();
           }
         },
-        onerror: (e) => loggerService.error('VoiceKernel', `Link Fault: ${e}`),
-        onclose: () => loggerService.warn('VoiceKernel', 'Neural Voice Link Purged.')
+        onerror: (e) => loggerService.error('VoiceKernel', `Real-time fault detected.`),
+        onclose: () => loggerService.warn('VoiceKernel', 'Neural Link severed.')
       },
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Zephyr' } }
+          voiceConfig: { prebuiltVoiceConfig: { voiceName } }
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
@@ -97,7 +114,7 @@ export const geminiService = {
     const chatText = messages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Summarize the following chat conversation concisely, capturing key points and context for a long-term memory system:\n\n${chatText}`,
+      contents: `Summarize the following chat conversation concisely for long-term memory archive:\n\n${chatText}`,
     });
     return response.text;
   },
@@ -107,28 +124,15 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: {
-        parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe precisely." }]
+        parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe the audio accurately." }]
       }
     });
     return response.text;
   },
 
-  async textToSpeech(text: string, persona: ChatPersona = 'engineer') {
+  async textToSpeech(text: string, persona: ChatPersona = 'engineer', voiceOverride?: string) {
     const ai = getAI();
-    
-    // Vocal mapping for personas
-    const voiceMap: Record<string, string> = {
-      engineer: 'Puck',
-      root: 'Fenrir',
-      secretary: 'Kore',
-      designer: 'Zephyr',
-      architect: 'Charon',
-      hacker: 'Fenrir',
-      ato: 'Kore',
-      app_dev: 'Puck'
-    };
-    
-    const voiceName = voiceMap[persona] || 'Kore';
+    const voiceName = voiceOverride || personaToVoice[persona] || 'Kore';
 
     try {
       const response = await ai.models.generateContent({
@@ -149,7 +153,7 @@ export const geminiService = {
         await playPCM(base64Audio);
       }
     } catch (error) {
-      loggerService.error('TTS', 'Neural vocal synthesis failed.');
+      loggerService.error('TTS', 'Vocal synthesis failed.');
       throw error;
     }
   },
@@ -161,7 +165,7 @@ export const geminiService = {
       contents: {
         parts: [
           { inlineData: { data: audioBase64, mimeType } },
-          { text: `The user is providing voice instructions for the file ${fileName}. Transcribe the instructions into valid code snippets or refactor the existing code accordingly. Return ONLY the code, no explanation.` }
+          { text: `The user is providing voice instructions for the file ${fileName}. Return ONLY valid code snippets based on these instructions. No markdown outside code blocks if possible.` }
         ]
       }
     });
@@ -207,7 +211,7 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Refactor this code. Return ONLY the refactored code:\n\n${code}`,
+      contents: `Refactor this code for peak performance and clarity. Return ONLY the code:\n\n${code}`,
     });
     return response.text;
   },
@@ -216,7 +220,7 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
-      contents: `Generate unit tests for ${fileName}:\n\n${code}`,
+      contents: `Generate comprehensive unit tests for ${fileName}:\n\n${code}`,
     });
     return response.text;
   },
@@ -225,7 +229,7 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Generate a concise, professional semantic commit message (e.g., feat: ..., fix: ...) based on these code changes:\n\n${code}`,
+      contents: `Generate a semantic commit message for these changes:\n\n${code}`,
     });
     return response.text;
   },
