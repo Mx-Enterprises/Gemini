@@ -2,7 +2,7 @@
 import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob } from "@google/genai";
 import { memoryService } from "./memoryService";
 import { loggerService } from "./loggerService";
-import { File, ChatPersona, Message } from "../types";
+import { File, ChatPersona, Message, BillableItem, Invoice } from "../types";
 
 const getAI = () => new GoogleGenAI({ apiKey: process.env.API_KEY as string });
 
@@ -15,31 +15,40 @@ const personaToVoice: Record<ChatPersona, string> = {
   designer: 'Zephyr',
   architect: 'Charon',
   hacker: 'Fenrir',
-  ato: 'Kore',
+  cfo: 'Marcus',
   app_dev: 'Puck',
   tester: 'Fenrir',
   devops: 'Charon',
-  product: 'Zephyr'
+  product: 'Zephyr',
+  legal: 'Orpheus',
+  sales: 'Aoede',
+  hr: 'Kore'
 };
 
-const OFFICE_LADY_TOOLS: FunctionDeclaration[] = [
-  {
-    name: 'manage_calendar',
-    parameters: {
-      type: Type.OBJECT,
-      description: 'Create, read, or update calendar events and reminders.',
-      properties: {
-        action: { type: Type.STRING, description: 'The action: create, update, list, or delete.' },
-        title: { type: Type.STRING, description: 'The event title.' },
-        time: { type: Type.STRING, description: 'Date and time of the event.' },
-        details: { type: Type.STRING, description: 'Additional description or location.' }
-      },
-      required: ['action']
-    }
-  }
-];
-
 export const geminiService = {
+  async generateVideo(prompt: string): Promise<string> {
+    const ai = getAI();
+    let operation = await ai.models.generateVideos({
+      model: 'veo-3.1-fast-generate-preview',
+      prompt: prompt,
+      config: {
+        numberOfVideos: 1,
+        resolution: '1080p',
+        aspectRatio: '16:9'
+      }
+    });
+
+    while (!operation.done) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      operation = await ai.operations.getVideosOperation({ operation: operation });
+    }
+
+    const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
+    const response = await fetch(`${downloadLink}&key=${process.env.API_KEY}`);
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  },
+
   async connectVoice(callbacks: {
     onAudio: (base64: string) => void;
     onInterrupted: () => void;
@@ -103,9 +112,12 @@ export const geminiService = {
       systemInstruction: memoryService.getSystemPrompt(projectFiles, persona),
     };
 
-    if (persona === 'secretary') config.tools = [{ functionDeclarations: OFFICE_LADY_TOOLS }];
     if (useThinking) config.thinkingConfig = { thinkingBudget: 32768 };
-    if (modelType === 'search') config.tools = [{ googleSearch: {} }];
+    if (persona === 'cfo' || persona === 'legal' || persona === 'sales' || persona === 'product') {
+        config.tools = [{ googleSearch: {} }];
+    } else if (modelType === 'search') {
+        config.tools = [{ googleSearch: {} }];
+    }
 
     const chat = ai.chats.create({ model, config });
     try {
@@ -117,23 +129,80 @@ export const geminiService = {
     }
   },
 
-  async summarizeConversation(messages: Message[]) {
+  async generateInvoicesFromBillables(items: BillableItem[]): Promise<Invoice[]> {
     const ai = getAI();
-    const chatText = messages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
+    const prompt = `Group these billable items by client and generate formal invoice objects: ${JSON.stringify(items)}`;
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Summarize the following chat conversation concisely for long-term memory archive:\n\n${chatText}`,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              clientName: { type: Type.STRING },
+              clientEmail: { type: Type.STRING },
+              amount: { type: Type.NUMBER },
+              status: { type: Type.STRING },
+              date: { type: Type.STRING },
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    desc: { type: Type.STRING },
+                    cost: { type: Type.NUMBER }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     });
-    return response.text;
+    return JSON.parse(response.text || '[]');
+  },
+
+  async boardDebate(prompt: string, personas: ChatPersona[]): Promise<string> {
+    const ai = getAI();
+    const system = `You are presiding over a Neural Boardroom with ${personas.join(', ')}. Reach consensus on: ${prompt}`;
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: prompt,
+      config: { systemInstruction: system }
+    });
+    return response.text || '';
+  },
+
+  async multiSpeakerSpeech(text: string, speakers: { name: string; persona: ChatPersona }[]) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-preview-tts",
+      contents: [{ parts: [{ text }] }],
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          multiSpeakerVoiceConfig: {
+            speakerVoiceConfigs: speakers.map(s => ({
+              speaker: s.name,
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: personaToVoice[s.persona] || 'Kore' } }
+            }))
+          }
+        }
+      }
+    });
+    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (base64Audio) await playPCM(base64Audio);
   },
 
   async transcribeAudio(audioBase64: string, mimeType: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: {
-        parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe the audio accurately." }]
-      }
+      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe accurately." }] }
     });
     return response.text;
   },
@@ -141,41 +210,23 @@ export const geminiService = {
   async textToSpeech(text: string, persona: ChatPersona = 'engineer', voiceOverride?: string) {
     const ai = getAI();
     const voiceName = voiceOverride || personaToVoice[persona] || 'Kore';
-
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash-preview-tts",
-        contents: [{ parts: [{ text }] }],
-        config: {
-          responseModalities: [Modality.AUDIO],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-        },
-      });
-
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-      if (base64Audio) {
-        await playPCM(base64Audio);
-      }
-    } catch (error) {
-      loggerService.error('TTS', 'Vocal synthesis failed.');
-      throw error;
-    }
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-preview-tts",
+      contents: [{ parts: [{ text }] }],
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+      },
+    });
+    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (base64Audio) await playPCM(base64Audio);
   },
 
   async dictateCode(audioBase64: string, mimeType: string, fileName: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: {
-        parts: [
-          { inlineData: { data: audioBase64, mimeType } },
-          { text: `The user is providing voice instructions for the file ${fileName}. Return ONLY valid code snippets based on these instructions. No markdown outside code blocks if possible.` }
-        ]
-      }
+      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: `Return raw code for ${fileName}.` }] }
     });
     return response.text;
   },
@@ -196,30 +247,27 @@ export const geminiService = {
       contents: { parts: [{ text: prompt }] },
       config: { imageConfig: { aspectRatio, imageSize: size } },
     });
-    const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
-    return part ? `data:${part.inlineData.mimeType};base64,${part.inlineData.data}` : null;
+    const part = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+    if (!part) throw new Error(`Generation failed.`);
+    return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
   },
 
   async editImage(imageData: string, prompt: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash-image',
-      contents: {
-        parts: [
-          { inlineData: { data: imageData, mimeType: 'image/png' } },
-          { text: prompt }
-        ]
-      }
+      contents: { parts: [{ inlineData: { data: imageData, mimeType: 'image/png' } }, { text: prompt }] }
     });
-    const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
-    return part ? `data:${part.inlineData.mimeType};base64,${part.inlineData.data}` : null;
+    const part = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+    if (!part) throw new Error(`Edit failed.`);
+    return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
   },
 
   async quickRefactor(code: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Refactor this code for peak performance and clarity. Return ONLY the code:\n\n${code}`,
+      contents: `Refactor for peak performance. Return ONLY code:\n\n${code}`,
     });
     return response.text;
   },
@@ -228,7 +276,7 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
-      contents: `Generate comprehensive unit tests for ${fileName}:\n\n${code}`,
+      contents: `Generate unit tests for ${fileName}:\n\n${code}`,
     });
     return response.text;
   },
@@ -237,7 +285,7 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Generate a semantic commit message for these changes:\n\n${code}`,
+      contents: `Generate a semantic commit message for:\n\n${code}`,
     });
     return response.text;
   },

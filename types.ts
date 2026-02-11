@@ -79,6 +79,60 @@ export interface MemoryFragment {
   weight: 'low' | 'medium' | 'high';
 }
 
-export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'ato' | 'secretary' | 'app_dev';
+export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'cfo' | 'secretary' | 'app_dev' | 'legal' | 'sales' | 'hr';
 
-export type SidebarTab = 'explorer' | 'search' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription';
+export type SidebarTab = 'explorer' | 'search' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription' | 'army' | 'business' | 'boardroom' | 'blueprint' | 'marketing' | 'war_room' | 'auditor';
+
+export interface ArmyStep {
+  id: string;
+  agent: ChatPersona;
+  status: 'pending' | 'working' | 'completed' | 'failed';
+  message: string;
+  output?: string;
+  fileName?: string;
+}
+
+// Business & Marketing Interfaces
+export interface Invoice {
+  id: string;
+  clientName: string;
+  clientEmail?: string;
+  amount: number;
+  status: 'draft' | 'sending' | 'sent' | 'paid' | 'overdue';
+  date: string;
+  items: { desc: string; cost: number }[];
+}
+
+export interface BillableItem {
+  id: string;
+  description: string;
+  clientName: string;
+  clientEmail: string;
+  amount: number;
+  date: string;
+}
+
+export interface MarketingAsset {
+  id: string;
+  type: 'video' | 'image' | 'copy';
+  url: string;
+  prompt: string;
+  timestamp: number;
+}
+
+export interface Lead {
+  id: string;
+  name: string;
+  company: string;
+  status: 'new' | 'contacted' | 'proposal' | 'closed';
+  potentialValue: number;
+  notes: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  persona: ChatPersona;
+  status: 'backlog' | 'todo' | 'in_progress' | 'done';
+  priority: 'low' | 'medium' | 'high' | 'critical';
+}

@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History, Download, Copy, Check, ChevronRight, ZapOff, Calculator, FileText, User, Calendar, Mail, MessageSquare, Phone, Smartphone, Radio, Waves, Activity, VolumeX } from 'lucide-react';
+import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronUp, ArrowRight, UserCheck, ShieldCheck, HardHat, Terminal, Palette, Beaker, Container, BookOpen, Search, X, Loader2, Mic, MicOff, Paperclip, FileImage, FileVideo, BrainCircuit, History, Download, Copy, Check, ChevronRight, ZapOff, Calculator, FileText, User, Calendar, Mail, MessageSquare, Phone, Smartphone, Radio, Waves, Activity, VolumeX, Briefcase, Scale, Users, TrendingUp, ShieldAlert, Skull } from 'lucide-react';
 import { geminiService, playPCM, encode, decode, decodeAudioData } from '../services/geminiService';
 import { memoryService } from '../services/memoryService';
 import { loggerService } from '../services/loggerService';
@@ -53,7 +53,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [attachedMedia, setAttachedMedia] = useState<{ data: string; mimeType: string; name: string } | null>(null);
   const [showPersonaMenu, setShowPersonaMenu] = useState(false);
-  const [isSummarizing, setIsSummarizing] = useState(false);
   
   const scrollRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -82,7 +81,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      // Cleanup Live session on unmount
       if (sessionRef.current) sessionRef.current.close();
       if (audioCtxRef.current) audioCtxRef.current.close();
     };
@@ -100,7 +98,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
-  // --- LIVE VOICE LOGIC ---
   const processInputAudio = useCallback(async (stream: MediaStream) => {
     if (!sessionRef.current) return;
     const inputCtx = new AudioContext({ sampleRate: 16000 });
@@ -114,20 +111,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       for (let i = 0; i < l; i++) {
         int16[i] = inputData[i] * 32768;
       }
-
       const pcmBlob = {
         data: encode(new Uint8Array(int16.buffer)),
         mimeType: 'audio/pcm;rate=16000',
       };
-      
-      if (sessionRef.current) {
-        sessionRef.current.sendRealtimeInput({ media: pcmBlob });
-      }
+      if (sessionRef.current) sessionRef.current.sendRealtimeInput({ media: pcmBlob });
     };
-
     source.connect(processor);
     processor.connect(inputCtx.destination);
-    
     return () => {
       processor.disconnect();
       source.disconnect();
@@ -141,12 +132,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       setIsLiveActive(false);
       return;
     }
-
     setIsLiveConnecting(true);
     try {
       audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
       const sessionPromise = geminiService.connectVoice({
         onAudio: async (base64) => {
           if (!audioCtxRef.current) return;
@@ -180,7 +169,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           setIsLiveActive(false);
         }
       }, persona);
-
       sessionRef.current = await sessionPromise;
       await processInputAudio(stream);
       setIsLiveActive(true);
@@ -193,14 +181,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   useEffect(() => {
-    // Auto-talkback effect
     const lastMsg = messages[messages.length - 1];
     if (isAutoTalkback && lastMsg?.role === 'assistant' && !lastMsg.isStreaming && !isLiveActive) {
       handleSpeak(lastMsg);
     }
   }, [messages.length, isAutoTalkback, isLiveActive]);
-
-  // --- TURN-BASED VOICE ---
 
   const startVoiceInput = async () => {
     try {
@@ -208,17 +193,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
-      
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
-
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         await handleVoiceTranscription(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
-
       mediaRecorder.start();
       setIsVoiceRecording(true);
       loggerService.info('VoiceInput', 'Neural Dictation Active.');
@@ -295,19 +277,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
   const handleSend = async () => {
     if ((!input.trim() && !attachedMedia) || loading) return;
-
     const userMsg: Message = { 
       id: Date.now().toString(), 
       role: 'user', 
       content: input, 
       imageUrl: attachedMedia?.mimeType.startsWith('image/') ? attachedMedia.data : undefined 
     };
-    
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput('');
     setLoading(true);
-
     const assistantMsgId = (Date.now() + 1).toString();
     const assistantMsg: Message = { 
       id: assistantMsgId, 
@@ -317,9 +296,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       persona: persona,
       model: mode === 'search' ? 'Gemini 3 Flash' : mode === 'fast' ? 'Gemini 2.5 Flash Lite' : 'Gemini 3 Pro'
     };
-    
     setMessages(prev => [...prev, assistantMsg]);
-
     try {
       if (attachedMedia) {
         const result = await geminiService.analyzeMedia(attachedMedia.data.split(',')[1], attachedMedia.mimeType, input || "Analyze this media.");
@@ -335,7 +312,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         const stream = geminiService.chatStream(input, projectFiles, persona, isThinking, mode === 'normal' ? 'pro' : 'lite');
         let fullText = '';
         let thought = '';
-        
         for await (const chunk of stream) {
           if (chunk.candidates?.[0]?.content?.parts?.[0]?.thought) {
             thought += chunk.candidates[0].content.parts[0].thought;
@@ -343,12 +319,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           if (chunk.text) {
             fullText += chunk.text;
           }
-          
-          setMessages(prev => prev.map(m => m.id === assistantMsgId ? { 
-            ...m, 
-            content: fullText, 
-            thought: thought 
-          } : m));
+          setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: fullText, thought: thought } : m));
         }
         setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, isStreaming: false } : m));
       }
@@ -363,17 +334,20 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   const team: { id: ChatPersona; icon: any; label: string; color: string; desc: string }[] = [
-    { id: 'root', icon: <Cpu size={14} />, label: 'ROOT (Ω)', color: 'text-white drop-shadow-[0_0_8px_white]', desc: 'GOD MODE. Absolute freedom.' },
-    { id: 'app_dev', icon: <Smartphone size={14} />, label: 'Platform Dev', color: 'text-orange-400', desc: 'Android & Windows Platform Specialist.' },
-    { id: 'secretary', icon: <User size={14} />, label: 'Office Lady', color: 'text-rose-400', desc: 'Administrative & Communication Lead.' },
-    { id: 'ato', icon: <Calculator size={14} />, label: 'ATO Specialist', color: 'text-emerald-400', desc: 'Financial & Tax Compliance Expert.' },
+    { id: 'root', icon: <Skull size={14} />, label: 'MASTER CHIEF', color: 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]', desc: 'OMEGA KERNEL. Absolute Authority. No Restrictions.' },
+    { id: 'cfo', icon: <Calculator size={14} />, label: 'CFO', color: 'text-emerald-400', desc: 'Money, Tax, & Strategy.' },
+    { id: 'sales', icon: <TrendingUp size={14} />, label: 'Sales', color: 'text-green-500', desc: 'CRM, Leads & Closing.' },
+    { id: 'legal', icon: <Scale size={14} />, label: 'Legal', color: 'text-slate-300', desc: 'Contracts & Compliance.' },
+    { id: 'hr', icon: <Users size={14} />, label: 'HR', color: 'text-pink-300', desc: 'Talent & Ops Management.' },
+    { id: 'secretary', icon: <Briefcase size={14} />, label: 'Secretary', color: 'text-rose-400', desc: 'Admin, Schedule & Comms.' },
+    { id: 'app_dev', icon: <Smartphone size={14} />, label: 'Platform Dev', color: 'text-orange-400', desc: 'Android & Windows Specialist.' },
     { id: 'hacker', icon: <Terminal size={14} />, label: 'Hacker', color: 'text-purple-400', desc: 'System Exploitation & Raw Logic.' },
-    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400', desc: 'Architecture & Scalability Specialist.' },
-    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400', desc: 'System Infrastructure Lead.' },
-    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400', desc: 'Aesthetic & Visual perfectionist.' },
+    { id: 'engineer', icon: <UserCheck size={14} />, label: 'Engineer', color: 'text-blue-400', desc: 'Architecture & Scalability.' },
+    { id: 'architect', icon: <ShieldCheck size={14} />, label: 'Architect', color: 'text-indigo-400', desc: 'System Infrastructure.' },
+    { id: 'designer', icon: <Palette size={14} />, label: 'Designer', color: 'text-cyan-400', desc: 'Aesthetic perfectionist.' },
     { id: 'tester', icon: <Beaker size={14} />, label: 'Chaos Lead', color: 'text-amber-400', desc: 'System Breaking & Recovery.' },
-    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400', desc: 'Deployment & CI/CD Automation.' },
-    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400', desc: 'Market Disruption & Strategy.' },
+    { id: 'devops', icon: <Container size={14} />, label: 'DevOps', color: 'text-emerald-400', desc: 'Deployment & CI/CD.' },
+    { id: 'product', icon: <BookOpen size={14} />, label: 'Product', color: 'text-pink-400', desc: 'Market Strategy.' },
   ];
 
   const getAgentColor = (p?: ChatPersona) => {
@@ -381,15 +355,22 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   const activePersonaData = team.find(t => t.id === persona) || team[0];
+  const isRootActive = persona === 'root';
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-full shadow-2xl relative overflow-hidden">
-      <div className="p-3 border-b border-[#333] bg-[#1e1e1e] flex flex-col gap-3 select-none z-10">
+    <div className={`flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-full shadow-2xl relative overflow-hidden transition-colors duration-700 ${isRootActive ? 'ring-2 ring-white/10 ring-inset' : ''}`}>
+      <div className={`p-3 border-b border-[#333] bg-[#1e1e1e] flex flex-col gap-3 select-none z-10 transition-all ${isRootActive ? 'border-b-white/20' : ''}`}>
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
-             <h2 className="text-[10px] font-bold uppercase tracking-[0.2em] text-white flex items-center gap-2">
-              <Zap size={14} className="text-yellow-400 animate-pulse" /> NEURAL DOCK
+             <h2 className={`text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 transition-all ${isRootActive ? 'text-white' : 'text-[#858585]'}`}>
+              {isRootActive ? <Skull size={14} className="text-white animate-pulse" /> : <Zap size={14} className="text-yellow-400" />} 
+              {isRootActive ? 'MASTER OVERRIDE' : 'NEURAL DOCK'}
             </h2>
+            {isRootActive && (
+               <div className="px-2 py-0.5 bg-white/10 border border-white/20 rounded text-[8px] font-black text-white animate-pulse uppercase tracking-tighter">
+                  Firewall: Bypassed
+               </div>
+            )}
             <div className="flex items-center gap-1 bg-black/30 rounded-full px-1 py-0.5 border border-white/5">
               <button 
                 onClick={toggleLiveSession}
@@ -402,18 +383,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               >
                 {isLiveConnecting ? <Loader2 size={10} className="animate-spin" /> : isLiveActive ? <Activity size={10} className="animate-pulse" /> : <Radio size={10} />}
                 {isLiveActive ? 'LIVE' : 'GO LIVE'}
-              </button>
-              <button 
-                onClick={() => setIsAutoTalkback(!isAutoTalkback)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold transition-all ${
-                  isAutoTalkback 
-                    ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(37,99,235,0.5)]' 
-                    : 'text-[#858585] hover:text-white'
-                }`}
-                title="Toggle Auto-Talkback (Neural Voice for all responses)"
-              >
-                {isAutoTalkback ? <Volume2 size={10} /> : <VolumeX size={10} />}
-                {isAutoTalkback ? 'TALKBACK' : 'MUTE'}
               </button>
             </div>
           </div>
@@ -437,18 +406,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               onClick={() => setPersona(agent.id)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-md transition-all flex items-center gap-2 text-[10px] font-bold border ${
                 persona === agent.id 
-                  ? 'bg-white/10 border-white/40 text-white' 
+                  ? (agent.id === 'root' ? 'bg-white text-black border-white' : 'bg-white/10 border-white/40 text-white')
                   : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-[#cccccc]'
               }`}
             >
-              <span className={agent.color}>{agent.icon}</span>
+              <span className={agent.id === 'root' && persona === 'root' ? 'text-black' : agent.color}>{agent.icon}</span>
               {agent.label.toUpperCase()}
             </button>
           ))}
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-grow overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar bg-[#1e1e1e]/50 relative">
+      <div ref={scrollRef} className={`flex-grow overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/80' : 'bg-[#1e1e1e]/50'}`}>
         {filteredMessages.map((msg) => (
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} group/msgcontainer`}>
             {!msg.isSummary && (
@@ -460,21 +429,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     <span className={getAgentColor(msg.persona)}>{msg.persona}</span>
                     <span className="text-[#444]">|</span>
                     <span className="text-[#666]">{msg.model}</span>
-                    <div className="flex items-center gap-1 ml-2 opacity-0 group-hover/msgcontainer:opacity-100 transition-opacity">
-                       <button 
-                        onClick={() => handleSpeak(msg)}
-                        disabled={speakingId === msg.id}
-                        className={`text-[#666] hover:text-white transition-colors p-1 rounded hover:bg-[#333] ${speakingId === msg.id ? 'animate-pulse text-blue-400' : ''}`}
-                      >
-                        {speakingId === msg.id ? <Loader2 size={10} className="animate-spin" /> : <Volume2 size={10} />}
-                      </button>
-                      <button 
-                        onClick={() => handleDownloadMessage(msg.content, msg.id)}
-                        className="text-[#666] hover:text-white transition-colors p-1 rounded hover:bg-[#333]"
-                      >
-                        <Download size={10} />
-                      </button>
-                    </div>
                   </>
                 )}
               </div>
@@ -483,7 +437,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             <div className={`relative max-w-[95%] p-4 rounded-xl text-[13px] ${
               msg.role === 'user' 
                 ? 'bg-[#007acc] text-white shadow-xl shadow-blue-500/10 rounded-tr-none' 
-                : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none'
+                : (msg.persona === 'root' ? 'bg-white/5 text-white border border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.05)] rounded-tl-none' : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none')
             }`}>
               <div className="font-sans break-words prose prose-invert prose-sm max-w-none text-[12px] leading-relaxed">
                 <ReactMarkdown 
@@ -500,9 +454,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                               {language}
                             </span>
                             <div className="flex items-center gap-2">
-                               <button onClick={() => handleDownloadCode(codeValue, language)} className="bg-white/10 hover:bg-white/20 text-white p-1 rounded transition-all border border-white/20">
-                                <Download size={12} />
-                              </button>
                                <button onClick={() => onApplyCode(codeValue)} className="bg-white/10 hover:bg-white/20 text-white px-3 py-1 rounded transition-all flex items-center gap-2 text-[9px] border border-white/20">
                                 <ArrowRight size={10} /> APPLY
                               </button>
@@ -542,25 +493,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
       </div>
 
-      <div className="p-4 bg-[#1e1e1e] border-t border-[#333] shadow-2xl select-none relative">
-        {isLiveActive && (
-          <div className="absolute top-[-2px] left-0 w-full h-[2px] overflow-hidden pointer-events-none">
-            <div className="h-full bg-emerald-500 animate-[pulse_1s_infinite]" />
-          </div>
-        )}
-        
+      <div className={`p-4 border-t shadow-2xl relative transition-all ${isRootActive ? 'bg-[#0a0a0a] border-white/10' : 'bg-[#1e1e1e] border-[#333]'}`}>
         <div className="relative group flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <button 
               onClick={() => setShowPersonaMenu(!showPersonaMenu)}
-              className="flex items-center gap-2 px-3 py-1.5 bg-[#2d2d30] hover:bg-[#3c3c3c] border border-[#333] rounded-md transition-all text-[10px] font-bold"
+              className={`flex items-center gap-2 px-3 py-1.5 border rounded-md transition-all text-[10px] font-bold ${isRootActive ? 'bg-white text-black border-white' : 'bg-[#2d2d30] border-[#333] hover:bg-[#3c3c3c]'}`}
             >
-              <span className={activePersonaData.color}>{activePersonaData.icon}</span>
-              <span className="text-white uppercase tracking-wider">{activePersonaData.label}</span>
-              <ChevronUp size={12} className={`text-[#858585] transition-transform ${showPersonaMenu ? 'rotate-180' : ''}`} />
+              <span className={isRootActive ? 'text-black' : activePersonaData.color}>{activePersonaData.icon}</span>
+              <span className="uppercase tracking-wider">{activePersonaData.label}</span>
+              <ChevronUp size={12} className={`transition-transform ${showPersonaMenu ? 'rotate-180' : ''}`} />
             </button>
             <div className="flex gap-2">
-               <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-[#2d2d30] hover:bg-[#3c3c3c] rounded-lg text-[#858585] hover:text-white transition-all border border-[#333]" title="Attach Media">
+               <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-[#2d2d30] hover:bg-[#3c3c3c] rounded-lg text-[#858585] hover:text-white transition-all border border-[#333]">
                  <Paperclip size={16} />
                </button>
                <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => {
@@ -575,14 +520,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
 
           {showPersonaMenu && (
-            <div className="absolute bottom-full left-0 mb-2 w-full bg-[#252526] border border-[#333] rounded-lg shadow-2xl z-[60] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <div className="absolute bottom-full left-0 mb-2 w-full bg-[#252526] border border-[#333] rounded-lg shadow-2xl z-[60] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200 max-h-[400px] overflow-y-auto custom-scrollbar">
               {team.map((agent) => (
                 <button
                   key={agent.id}
                   onClick={() => {
                     setPersona(agent.id);
                     setShowPersonaMenu(false);
-                    // If live mode is active, the session instruction will be updated automatically on next turn
                   }}
                   className={`w-full flex items-center gap-3 p-3 hover:bg-[#37373d] transition-colors text-left group ${persona === agent.id ? 'bg-[#37373d]/50' : ''}`}
                 >
@@ -598,53 +542,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             </div>
           )}
 
-          {attachedMedia && (
-            <div className="flex items-center gap-2 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg animate-in slide-in-from-left-2">
-              <FileImage size={14} className="text-blue-400" />
-              <span className="text-[10px] text-blue-300 truncate max-w-[150px]">{attachedMedia.name}</span>
-              <button onClick={() => setAttachedMedia(null)} className="ml-auto hover:text-red-400 transition-colors">
-                <X size={14} />
-              </button>
-            </div>
-          )}
-
           <div className="relative">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-              placeholder={isLiveActive ? "NEURAL LINK ACTIVE - LISTEN AND TALK..." : `COMMAND ${persona.toUpperCase()}...`}
-              className={`w-full bg-[#2d2d30] text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 focus:ring-blue-500 resize-none min-h-[80px] border border-[#333] transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''}`}
+              placeholder={isLiveActive ? "NEURAL LINK ACTIVE..." : `COMMAND ${persona.toUpperCase()}...`}
+              className={`w-full text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 resize-none min-h-[80px] border transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''} ${isRootActive ? 'bg-black border-white/20 focus:ring-white/40' : 'bg-[#2d2d30] border-[#333] focus:ring-blue-500'}`}
             />
             <div className="absolute right-3 bottom-3 flex items-center gap-2">
               <button 
-                onClick={toggleLiveSession}
-                disabled={isLiveConnecting}
-                className={`p-2 rounded-lg transition-all border ${
-                  isLiveActive 
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-500 animate-pulse' 
-                    : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
-                }`}
-                title={isLiveActive ? "End Live Session" : "Start Live Session"}
-              >
-                {isLiveActive ? <Activity size={16} /> : <Radio size={16} />}
-              </button>
-              <button 
-                onClick={isVoiceRecording ? stopVoiceInput : startVoiceInput}
-                disabled={isTranscribing || isLiveActive}
-                className={`p-2 rounded-lg transition-all border ${
-                  isVoiceRecording 
-                    ? 'bg-red-600/20 border-red-500 text-red-500 animate-pulse' 
-                    : 'bg-[#3c3c3c] border-transparent text-[#858585] hover:text-white'
-                } disabled:opacity-30`}
-                title={isVoiceRecording ? "Stop Dictation" : "Voice Command"}
-              >
-                {isTranscribing ? <Loader2 size={16} className="animate-spin text-blue-400" /> : isVoiceRecording ? <MicOff size={16} /> : <Mic size={16} />}
-              </button>
-              <button 
                 onClick={handleSend} 
                 disabled={loading || (!input.trim() && !attachedMedia) || isLiveActive} 
-                className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 disabled:bg-[#3c3c3c] disabled:opacity-50"
+                className={`p-2 rounded-lg transition-all shadow-lg disabled:opacity-50 ${isRootActive ? 'bg-white text-black hover:bg-zinc-200' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-500/20'}`}
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>

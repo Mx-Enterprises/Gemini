@@ -1,11 +1,10 @@
-
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Radio, Mic, MicOff, Loader2, Volume2, X, Activity, BrainCircuit, Waves, MessageSquare, Zap, Layers, Code, Speaker, Video, Monitor, Cast, Eye, EyeOff, Settings, Play, VideoOff, MonitorOff, User, Sparkles, Scan, Aperture, Maximize, Minimize, Crosshair, Terminal } from 'lucide-react';
 import { geminiService, encode, decode, decodeAudioData, VOICES } from '../services/geminiService';
 import { loggerService } from '../services/loggerService';
 import { ChatPersona } from '../types';
 
-const PERSONAS: ChatPersona[] = ['engineer', 'architect', 'hacker', 'root', 'designer', 'tester', 'devops', 'product', 'ato', 'secretary', 'app_dev'];
+const PERSONAS: ChatPersona[] = ['engineer', 'architect', 'hacker', 'root', 'designer', 'tester', 'devops', 'product', 'cfo', 'legal', 'sales', 'hr', 'secretary', 'app_dev'];
 
 const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   const [isActive, setIsActive] = useState(false);

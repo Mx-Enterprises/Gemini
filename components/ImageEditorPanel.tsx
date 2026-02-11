@@ -33,8 +33,6 @@ const ImageEditorPanel: React.FC = () => {
         if (result) {
           setImage(result);
           setPrompt('');
-        } else {
-          setError("Failed to generate image.");
         }
       } else {
         const base64 = image!.split(',')[1];
@@ -42,8 +40,6 @@ const ImageEditorPanel: React.FC = () => {
         if (result) {
           setImage(result);
           setPrompt('');
-        } else {
-          setError("Failed to edit image.");
         }
       }
     } catch (err: any) {
@@ -180,8 +176,19 @@ const ImageEditorPanel: React.FC = () => {
         </div>
 
         {error && (
-          <div className="p-3 bg-red-900/30 border border-red-900/50 rounded text-red-400 text-xs flex items-center gap-2 select-none">
-            <AlertCircle size={14} /> {error}
+          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-200 text-xs flex items-start gap-2 select-none animate-in fade-in slide-in-from-top-1 relative group">
+            <AlertCircle size={14} className="mt-0.5 shrink-0 text-red-400" /> 
+            <div className="flex-grow">
+                <span className="font-bold block text-red-400 mb-0.5">Error Encountered</span>
+                {error}
+            </div>
+            <button 
+                onClick={() => setError(null)}
+                className="text-red-400/50 hover:text-red-400 transition-colors"
+                title="Dismiss Error"
+            >
+                <X size={14} />
+            </button>
           </div>
         )}
 
