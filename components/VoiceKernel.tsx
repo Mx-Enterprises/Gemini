@@ -205,17 +205,17 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#1e1e1e] p-4 text-white font-mono overflow-y-auto custom-scrollbar relative">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#1e1e1e] p-4 text-gray-800 dark:text-white font-mono overflow-y-auto custom-scrollbar relative">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 shrink-0 z-30">
-        <h2 className="text-xs font-bold tracking-[0.2em] uppercase flex items-center gap-2 text-[#cccccc]">
+        <h2 className="text-xs font-bold tracking-[0.2em] uppercase flex items-center gap-2 text-gray-600 dark:text-[#cccccc]">
           <Waves className={`text-blue-400 ${isActive ? 'animate-pulse' : ''}`} size={16} />
           Voice & Vision Kernel
         </h2>
         <div className="flex gap-2">
             <button 
                 onClick={() => setShowConfig(!showConfig)}
-                className={`p-1.5 rounded-full border transition-all ${showConfig ? 'bg-white/10 border-white/30 text-white' : 'border-transparent text-[#555] hover:text-white'}`}
+                className={`p-1.5 rounded-full border transition-all ${showConfig ? 'bg-black/10 dark:bg-white/10 border-black/30 dark:border-white/30 text-gray-800 dark:text-white' : 'border-transparent text-gray-400 dark:text-[#555] hover:text-gray-800 dark:hover:text-white'}`}
                 title="Config"
             >
                 <Settings size={14} />
@@ -231,9 +231,9 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
 
       {/* Config Panel */}
       {showConfig && (
-        <div className="mb-4 p-4 bg-[#252526] rounded-xl border border-[#333] animate-in slide-in-from-top-2 space-y-4 z-30 relative">
+        <div className="mb-4 p-4 bg-white dark:bg-[#252526] rounded-xl border border-gray-200 dark:border-[#333] animate-in slide-in-from-top-2 space-y-4 z-30 relative">
             <div>
-                <h3 className="text-[9px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                <h3 className="text-[9px] font-bold uppercase text-gray-500 dark:text-[#858585] mb-2 flex items-center gap-2">
                     <User size={10} /> Neural Persona
                 </h3>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -242,16 +242,16 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                             key={p}
                             onClick={() => setCurrentPersona(p)}
                             disabled={isActive}
-                            className={`px-2 py-1.5 rounded text-[9px] font-bold border uppercase transition-all truncate ${currentPersona === p ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'} disabled:opacity-50`}
+                            className={`px-2 py-1.5 rounded text-[9px] font-bold border uppercase transition-all truncate ${currentPersona === p ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg' : 'bg-gray-100 dark:bg-[#1e1e1e] border-gray-200 dark:border-[#333] text-gray-500 dark:text-[#858585] hover:border-gray-400 dark:hover:border-[#555] hover:text-gray-800 dark:hover:text-[#ccc]'} disabled:opacity-50`}
                         >
                             {p}
                         </button>
                     ))}
                 </div>
             </div>
-            <div className="h-px bg-[#333]" />
+            <div className="h-px bg-gray-200 dark:bg-[#333]" />
             <div>
-                <h3 className="text-[9px] font-bold uppercase text-[#858585] mb-2 flex items-center gap-2">
+                <h3 className="text-[9px] font-bold uppercase text-gray-500 dark:text-[#858585] mb-2 flex items-center gap-2">
                     <Speaker size={10} /> Voice Model
                 </h3>
                 <div className="flex flex-wrap gap-2 mb-3">
@@ -259,7 +259,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                         <button
                             key={voice}
                             onClick={() => setSelectedVoice(voice)}
-                            className={`px-2 py-1.5 rounded text-[9px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-[#1e1e1e] border-[#333] text-[#858585] hover:border-[#555] hover:text-[#ccc]'}`}
+                            className={`px-2 py-1.5 rounded text-[9px] font-bold border transition-all ${selectedVoice === voice ? 'bg-blue-600 border-blue-500 text-white shadow-lg' : 'bg-gray-100 dark:bg-[#1e1e1e] border-gray-200 dark:border-[#333] text-gray-500 dark:text-[#858585] hover:border-gray-400 dark:hover:border-[#555] hover:text-gray-800 dark:hover:text-[#ccc]'}`}
                         >
                             {voice}
                         </button>
@@ -268,7 +268,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                 <button 
                     onClick={testVoice}
                     disabled={isPlayingTest}
-                    className="w-full py-2 bg-[#333] hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    className="w-full py-2 bg-gray-200 dark:bg-[#333] hover:bg-gray-300 dark:hover:bg-[#444] rounded text-[10px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                     {isPlayingTest ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                     TEST AUDIO SYNTHESIS
@@ -278,7 +278,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
       )}
 
       {/* Main Stage */}
-      <div className={`flex-grow flex flex-col relative rounded-2xl border shadow-2xl overflow-hidden transition-all duration-500 ${lensSource ? 'bg-black border-[#333]' : 'bg-black/20 border-white/5 items-center justify-center p-8'}`}>
+      <div className={`flex-grow flex flex-col relative rounded-2xl border shadow-2xl overflow-hidden transition-all duration-500 ${lensSource ? 'bg-black border-gray-200 dark:border-[#333]' : 'bg-black/5 dark:bg-black/20 border-white/5 items-center justify-center p-8'}`}>
         
         <canvas ref={canvasRef} className="hidden" />
 
@@ -341,21 +341,21 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
         {!isActive ? (
           <div className="text-center group z-10 animate-in zoom-in-95 duration-500">
             <div 
-                className="w-24 h-24 rounded-full bg-[#2d2d30] border border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer shadow-[0_0_50px_rgba(0,0,0,0.5)] relative overflow-hidden" 
+                className="w-24 h-24 rounded-full bg-gray-200 dark:bg-[#2d2d30] border border-gray-300 dark:border-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform cursor-pointer shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-[0_0_50px_rgba(0,0,0,0.5)] relative overflow-hidden" 
                 onClick={startSession}
             >
                <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 to-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                <div className="absolute inset-0 border-2 border-transparent group-hover:border-blue-500/20 rounded-full transition-colors" />
-               {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-400" /> : <Mic size={40} className="text-[#858585] group-hover:text-blue-400 transition-colors" />}
+               {isConnecting ? <Loader2 size={40} className="animate-spin text-blue-500 dark:text-blue-400" /> : <Mic size={40} className="text-gray-500 dark:text-[#858585] group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />}
             </div>
             <div className="flex flex-col gap-2">
-                <p className="text-[10px] text-[#858585] uppercase tracking-widest">
+                <p className="text-[10px] text-gray-500 dark:text-[#858585] uppercase tracking-widest">
                    {isConnecting ? 'Establishing Neural Link...' : 'Tap to Initialize Kernel'}
                 </p>
                 <div className="flex items-center justify-center gap-3 opacity-50">
-                    <div className="flex items-center gap-1 text-[9px] text-[#555] font-bold"><User size={10} /> {currentPersona.toUpperCase()}</div>
-                    <div className="w-px h-3 bg-[#333]" />
-                    <div className="flex items-center gap-1 text-[9px] text-[#555] font-bold"><Speaker size={10} /> {selectedVoice.toUpperCase()}</div>
+                    <div className="flex items-center gap-1 text-[9px] text-gray-500 dark:text-[#555] font-bold"><User size={10} /> {currentPersona.toUpperCase()}</div>
+                    <div className="w-px h-3 bg-gray-300 dark:bg-[#333]" />
+                    <div className="flex items-center gap-1 text-[9px] text-gray-500 dark:text-[#555] font-bold"><Speaker size={10} /> {selectedVoice.toUpperCase()}</div>
                 </div>
             </div>
           </div>
@@ -373,10 +373,10 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                 )}
                 
                 {/* Control Bar */}
-                <div className="flex items-center gap-3 bg-black/80 backdrop-blur-md p-2 rounded-2xl border border-white/10 shadow-2xl">
+                <div className="flex items-center gap-3 bg-white/80 dark:bg-black/80 backdrop-blur-md p-2 rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl">
                      <button 
                         onClick={() => lensSource === 'camera' ? stopVideoStream() : startLens('camera')} 
-                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'camera' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/20' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'camera' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/20' : 'hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white'}`}
                         title="Camera Lens"
                      >
                         {lensSource === 'camera' ? <Video size={20} /> : <Aperture size={20} />}
@@ -385,14 +385,14 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
                      
                      <button 
                         onClick={() => lensSource === 'screen' ? stopVideoStream() : startLens('screen')} 
-                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'screen' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'hover:bg-white/10 text-[#858585] hover:text-white'}`}
+                        className={`p-3 rounded-xl transition-all flex flex-col items-center gap-1 ${lensSource === 'screen' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white'}`}
                         title="Screen Analyzer"
                      >
                         {lensSource === 'screen' ? <Monitor size={20} /> : <Cast size={20} />}
                         <span className="text-[8px] font-bold uppercase hidden sm:block">Screen</span>
                      </button>
                      
-                     <div className="w-px h-8 bg-white/10 mx-1" />
+                     <div className="w-px h-8 bg-gray-200 dark:bg-white/10 mx-1" />
                      
                      <button 
                         onClick={stopSession} 
@@ -406,7 +406,7 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
 
                 {!lensSource && transcription.length > 0 && (
                      <div className="absolute top-full mt-8 w-full max-w-md px-4">
-                        <div className={`p-4 rounded-xl border ${transcription[transcription.length-1].isUser ? 'bg-blue-900/20 border-blue-500/30 text-blue-100' : 'bg-[#252526] border-emerald-500/20 text-emerald-100'} text-xs leading-relaxed shadow-xl text-center`}>
+                        <div className={`p-4 rounded-xl border ${transcription[transcription.length-1].isUser ? 'bg-blue-100 dark:bg-blue-900/20 border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-100' : 'bg-gray-200 dark:bg-[#252526] border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-100'} text-xs leading-relaxed shadow-xl text-center`}>
                            {transcription[transcription.length-1].text}
                         </div>
                      </div>
@@ -418,13 +418,13 @@ const VoiceKernel: React.FC<{ persona: ChatPersona }> = ({ persona }) => {
       {/* Feature Footer */}
       {!isActive && (
         <div className="grid grid-cols-2 gap-2 shrink-0 z-10 opacity-60">
-             <div className="bg-[#252526] p-2 rounded border border-white/5 flex items-center gap-2">
+             <div className="bg-white dark:bg-[#252526] p-2 rounded border border-gray-200 dark:border-white/5 flex items-center gap-2">
                  <Aperture size={12} className="text-emerald-400" />
-                 <span className="text-[9px] text-[#ccc]">Live Camera Analyzer</span>
+                 <span className="text-[9px] text-gray-700 dark:text-[#ccc]">Live Camera Analyzer</span>
              </div>
-             <div className="bg-[#252526] p-2 rounded border border-white/5 flex items-center gap-2">
+             <div className="bg-white dark:bg-[#252526] p-2 rounded border border-gray-200 dark:border-white/5 flex items-center gap-2">
                  <Cast size={12} className="text-blue-400" />
-                 <span className="text-[9px] text-[#ccc]">Screen Context Reader</span>
+                 <span className="text-[9px] text-gray-700 dark:text-[#ccc]">Screen Context Reader</span>
              </div>
         </div>
       )}

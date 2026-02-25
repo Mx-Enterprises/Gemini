@@ -201,21 +201,21 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
   };
 
   return (
-    <div className="flex-grow flex flex-col h-full bg-[#1e1e1e] relative group overflow-hidden">
-      <div className="flex bg-[#252526] h-9 border-b border-[#2b2b2b] items-center overflow-x-auto no-scrollbar">
-        <div className="flex h-full items-center bg-[#1e1e1e] px-3 border-r border-[#2b2b2b] min-w-[120px] max-w-[200px] border-t-2 border-t-[#007acc] gap-2">
+    <div className="flex-grow flex flex-col h-full bg-white dark:bg-[#1e1e1e] relative group overflow-hidden">
+      <div className="flex bg-gray-100 dark:bg-[#252526] h-9 border-b border-gray-200 dark:border-[#2b2b2b] items-center overflow-x-auto no-scrollbar">
+        <div className="flex h-full items-center bg-white dark:bg-[#1e1e1e] px-3 border-r border-gray-200 dark:border-[#2b2b2b] min-w-[120px] max-w-[200px] border-t-2 border-t-blue-500 dark:border-t-[#007acc] gap-2">
           <FileCode size={14} className="text-blue-400 flex-shrink-0" />
-          <span className="text-[11px] text-[#e1e1e1] truncate font-medium">{fileName}</span>
-          <button className="ml-auto p-0.5 hover:bg-[#3c3c3c] rounded-sm text-[#858585] hover:text-white">
+          <span className="text-[11px] text-gray-800 dark:text-[#e1e1e1] truncate font-medium">{fileName}</span>
+          <button className="ml-auto p-0.5 hover:bg-gray-200 dark:hover:bg-[#3c3c3c] rounded-sm text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white">
             <X size={12} />
           </button>
         </div>
       </div>
 
-      <div className="flex bg-[#1e1e1e] px-4 py-1.5 border-b border-[#2b2b2b] justify-between items-center z-10">
+      <div className="flex bg-gray-50 dark:bg-[#1e1e1e] px-4 py-1.5 border-b border-gray-200 dark:border-[#2b2b2b] justify-between items-center z-10">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-[#858585] font-semibold tracking-wider uppercase opacity-60">Source Controller</span>
+            <span className="text-[10px] text-gray-500 dark:text-[#858585] font-semibold tracking-wider uppercase opacity-60">Source Controller</span>
           </div>
           {(isDictating || isGeneratingTests) && (
             <div className="flex items-center gap-2 text-[10px] text-blue-400 animate-pulse font-mono font-bold">
@@ -229,8 +229,8 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             onClick={isRecording ? stopRecording : startRecording}
             className={`h-6 px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all border ${
               isRecording 
-                ? 'bg-red-600/20 border-red-500 text-red-500 animate-pulse' 
-                : 'bg-[#2d2d2d] border-[#3c3c3c] text-[#cccccc] hover:bg-[#3d3d3d]'
+                ? 'bg-red-600/10 dark:bg-red-600/20 border-red-500 text-red-500 animate-pulse' 
+                : 'bg-gray-200 dark:bg-[#2d2d2d] border-gray-300 dark:border-[#3c3c3c] text-gray-700 dark:text-[#cccccc] hover:bg-gray-300 dark:hover:bg-[#3d3d3d]'
             }`}
             title={isRecording ? "Stop Dictating" : "Dictate Code"}
           >
@@ -240,7 +240,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
           <button 
             onClick={handleGenerateTests}
             disabled={isGeneratingTests}
-            className="h-6 bg-[#3c3c3c] hover:bg-[#4c4c4c] text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 border border-[#555]"
+            className="h-6 bg-gray-200 dark:bg-[#3c3c3c] hover:bg-gray-300 dark:hover:bg-[#4c4c4c] text-gray-800 dark:text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 border border-gray-300 dark:border-[#555]"
             title="Generate Unit Tests for Selection"
           >
             {isGeneratingTests ? <Loader2 size={11} className="animate-spin" /> : <TestTube size={11} className="text-emerald-400" />}
@@ -249,7 +249,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
           <button 
             onClick={handleRefactor}
             disabled={isRefactoring}
-            className="h-6 bg-[#007acc] hover:bg-[#006bb3] text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 shadow-md shadow-black/20"
+            className="h-6 bg-blue-600 dark:bg-[#007acc] hover:bg-blue-700 dark:hover:bg-[#006bb3] text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 shadow-md shadow-black/10 dark:shadow-black/20"
           >
             {isRefactoring ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
             AI REFACTOR
@@ -258,7 +258,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       </div>
       
       <div className="flex-grow flex relative font-mono text-[13px] leading-relaxed p-0 overflow-hidden">
-        <div className="w-12 bg-[#1e1e1e] text-[#858585] text-right pr-4 pt-4 select-none opacity-40 flex-shrink-0 border-r border-[#2b2b2b]">
+        <div className="w-12 bg-gray-50 dark:bg-[#1e1e1e] text-gray-400 dark:text-[#858585] text-right pr-4 pt-4 select-none opacity-80 dark:opacity-40 flex-shrink-0 border-r border-gray-200 dark:border-[#2b2b2b]">
           {content.split('\n').map((_, i) => {
             const lineError = errors.find(e => e.line === i + 1);
             return (
@@ -286,17 +286,17 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             onSelect={handleSelectionChange}
             onKeyUp={handleSelectionChange}
             onKeyDown={handleKeyDown}
-            className="w-full bg-transparent outline-none resize-none text-[#d4d4d4] spellcheck-false h-full overflow-auto custom-scrollbar leading-6 px-2"
+            className="w-full bg-transparent outline-none resize-none text-gray-800 dark:text-[#d4d4d4] spellcheck-false h-full overflow-auto custom-scrollbar leading-6 px-2"
             spellCheck={false}
             autoFocus
           />
 
           {showPromptInput && (
-            <div className="absolute top-4 left-4 right-4 z-50 bg-[#252526] border border-blue-500 rounded shadow-2xl p-3 animate-in fade-in slide-in-from-top-2">
+            <div className="absolute top-4 left-4 right-4 z-50 bg-gray-100 dark:bg-[#252526] border border-blue-500 rounded shadow-2xl p-3 animate-in fade-in slide-in-from-top-2">
               <div className="flex items-center gap-2 mb-2">
                 <Wand2 size={14} className="text-purple-400" />
-                <span className="text-[11px] font-bold text-white uppercase tracking-wider">Neural Code Generator</span>
-                <button onClick={() => setShowPromptInput(false)} className="ml-auto text-[#858585] hover:text-white">
+                <span className="text-[11px] font-bold text-gray-800 dark:text-white uppercase tracking-wider">Neural Code Generator</span>
+                <button onClick={() => setShowPromptInput(false)} className="ml-auto text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white">
                   <X size={14} />
                 </button>
               </div>
@@ -307,7 +307,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
                   onChange={(e) => setPromptValue(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleGenerateCode()}
                   placeholder="Describe the code you want to generate..."
-                  className="flex-grow bg-[#3c3c3c] text-white text-xs px-3 py-2 rounded outline-none border border-[#444] focus:border-blue-500"
+                  className="flex-grow bg-white dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs px-3 py-2 rounded outline-none border border-gray-300 dark:border-[#444] focus:border-blue-500"
                 />
                 <button 
                   onClick={handleGenerateCode}

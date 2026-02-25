@@ -36,26 +36,26 @@ const MemoryPanel: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-md p-4 overflow-hidden">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] border-l border-gray-200 dark:border-[#333] w-full max-w-md p-4 overflow-hidden">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-[#969696] flex items-center gap-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-[#969696] flex items-center gap-2">
           <Brain size={14} className="text-pink-400" /> NEURAL SYNAPSE INDEX
         </h2>
         <button 
           onClick={syncBrain}
-          className={`text-[#858585] hover:text-white ${isSyncing ? 'animate-spin' : ''}`}
+          className={`text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white ${isSyncing ? 'animate-spin' : ''}`}
         >
           <RefreshCw size={14} />
         </button>
       </div>
 
-      <div className="bg-[#1e1e1e] p-3 rounded border border-[#333] mb-6 shadow-inner">
-        <p className="text-[10px] text-[#858585] font-bold uppercase mb-2">Inject Manual Context</p>
+      <div className="bg-white dark:bg-[#1e1e1e] p-3 rounded border border-gray-200 dark:border-[#333] mb-6 shadow-inner">
+        <p className="text-[10px] text-gray-500 dark:text-[#858585] font-bold uppercase mb-2">Inject Manual Context</p>
         <div className="flex gap-2 mb-2">
           <select 
             value={category} 
             onChange={(e) => setCategory(e.target.value as any)}
-            className="flex-grow bg-[#3c3c3c] text-white text-xs p-2 rounded outline-none border border-[#444]"
+            className="flex-grow bg-gray-200 dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs p-2 rounded outline-none border border-gray-300 dark:border-[#444]"
           >
             <option value="preference">User Preference</option>
             <option value="architecture">Project Architecture</option>
@@ -65,8 +65,8 @@ const MemoryPanel: React.FC = () => {
           <select 
             value={weight} 
             onChange={(e) => setWeight(e.target.value as any)}
-            className={`bg-[#3c3c3c] text-xs p-2 rounded outline-none border border-[#444] font-bold ${
-              weight === 'high' ? 'text-yellow-400' : weight === 'medium' ? 'text-blue-400' : 'text-gray-400'
+            className={`bg-gray-200 dark:bg-[#3c3c3c] text-xs p-2 rounded outline-none border border-gray-300 dark:border-[#444] font-bold ${
+              weight === 'high' ? 'text-yellow-500' : weight === 'medium' ? 'text-blue-500' : 'text-gray-500'
             }`}
           >
             <option value="low">Low</option>
@@ -78,7 +78,7 @@ const MemoryPanel: React.FC = () => {
           value={newContent}
           onChange={(e) => setNewContent(e.target.value)}
           placeholder="e.g. 'Prioritize functional purity'"
-          className="w-full bg-[#3c3c3c] text-white text-xs p-2 rounded h-20 outline-none border border-[#444] resize-none mb-2 focus:border-pink-500 transition-colors"
+          className="w-full bg-gray-200 dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs p-2 rounded h-20 outline-none border border-gray-300 dark:border-[#444] resize-none mb-2 focus:border-pink-500 transition-colors"
         />
         <button 
           onClick={handleAdd}
@@ -93,8 +93,8 @@ const MemoryPanel: React.FC = () => {
           const w = { high: 3, medium: 2, low: 1 };
           return w[b.weight] - w[a.weight];
         }).map((m) => (
-          <div key={m.id} className={`bg-[#2d2d30] border p-3 rounded group relative transition-all hover:border-[#444] ${
-            m.weight === 'high' ? 'border-yellow-500/30 shadow-[0_0_10px_rgba(234,179,8,0.05)]' : 'border-[#333]'
+          <div key={m.id} className={`bg-white dark:bg-[#2d2d30] border p-3 rounded group relative transition-all hover:border-gray-300 dark:hover:border-[#444] ${
+            m.weight === 'high' ? 'border-yellow-500/30 shadow-[0_0_10px_rgba(234,179,8,0.05)]' : 'border-gray-200 dark:border-[#333]'
           }`}>
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
@@ -115,12 +115,12 @@ const MemoryPanel: React.FC = () => {
               </div>
               <button 
                 onClick={() => handleDelete(m.id)}
-                className="opacity-0 group-hover:opacity-100 text-[#858585] hover:text-red-400 transition-all"
+                className="opacity-0 group-hover:opacity-100 text-gray-500 dark:text-[#858585] hover:text-red-500 dark:hover:text-red-400 transition-all"
               >
                 <Trash2 size={12} />
               </button>
             </div>
-            <p className="text-xs text-[#cccccc] leading-relaxed font-mono">
+            <p className="text-xs text-gray-700 dark:text-[#cccccc] leading-relaxed font-mono">
               {m.content.startsWith('Learned:') ? (
                 <span className="opacity-50 italic">{m.content}</span>
               ) : (
@@ -130,9 +130,9 @@ const MemoryPanel: React.FC = () => {
           </div>
         ))}
         {memories.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center opacity-20 text-center py-10">
+          <div className="h-full flex flex-col items-center justify-center opacity-20 text-center py-10 text-gray-500 dark:text-inherit">
             <Zap size={32} className="mb-2" />
-            <p className="text-xs">Neutral Sandbox. Indexing offline.</p>
+            <p className="text-xs text-gray-500 dark:text-inherit">Neutral Sandbox. Indexing offline.</p>
           </div>
         )}
       </div>
@@ -143,7 +143,7 @@ const MemoryPanel: React.FC = () => {
             <Info size={10} />
           </span> ADAPTIVE ENGINE
         </div>
-        <p className="text-[11px] text-[#858585] leading-snug">
+        <p className="text-[11px] text-gray-500 dark:text-[#858585] leading-snug">
           Neural weighting is active. The engine automatically promotes patterns discovered during refactor operations.
         </p>
       </div>

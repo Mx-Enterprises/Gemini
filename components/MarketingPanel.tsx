@@ -50,9 +50,9 @@ const MarketingPanel: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-lg p-4 overflow-hidden">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] border-l border-gray-200 dark:border-[#333] w-full max-w-lg p-4 overflow-hidden">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-[#969696] flex items-center gap-2 select-none">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-[#969696] flex items-center gap-2 select-none">
             <Megaphone size={14} className="text-pink-400" /> GROWTH ENGINE
         </h2>
         <button 
@@ -69,7 +69,7 @@ const MarketingPanel: React.FC = () => {
         
         {/* Launch Simulator Results */}
         {launchFeedback && (
-            <div className="bg-indigo-900/10 border border-indigo-500/20 rounded-xl p-4 animate-in slide-in-from-top-4">
+            <div className="bg-indigo-100 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl p-4 animate-in slide-in-from-top-4">
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[10px] font-bold text-indigo-400 uppercase flex items-center gap-2">
                         <MessageSquare size={12} /> Neural Market Sentiment
@@ -80,13 +80,13 @@ const MarketingPanel: React.FC = () => {
                 </div>
                 <div className="space-y-3">
                     {launchFeedback.map((f, i) => (
-                        <div key={i} className="bg-[#1e1e1e] p-3 rounded-lg border border-[#333] text-[11px] relative overflow-hidden">
+                        <div key={i} className="bg-white dark:bg-[#1e1e1e] p-3 rounded-lg border border-gray-200 dark:border-[#333] text-[11px] relative overflow-hidden">
                             <div className={`absolute left-0 top-0 bottom-0 w-1 ${f.sentiment === 'pos' ? 'bg-emerald-500' : f.sentiment === 'neg' ? 'bg-rose-500' : 'bg-blue-500'}`} />
-                            <div className="font-bold text-[#e1e1e1] mb-1 flex items-center gap-2">
+                            <div className="font-bold text-gray-800 dark:text-[#e1e1e1] mb-1 flex items-center gap-2">
                                 <span className="opacity-50">@{f.user}</span>
                                 {f.sentiment === 'pos' && <Sparkles size={10} className="text-yellow-400" />}
                             </div>
-                            <p className="text-[#858585] italic leading-relaxed">"{f.comment}"</p>
+                            <p className="text-gray-500 dark:text-[#858585] italic leading-relaxed">"{f.comment}"</p>
                         </div>
                     ))}
                 </div>
@@ -94,9 +94,9 @@ const MarketingPanel: React.FC = () => {
         )}
 
         {/* Video Generator */}
-        <div className="bg-[#1e1e1e] p-4 rounded-xl border border-[#333] space-y-4 shadow-xl">
+        <div className="bg-white dark:bg-[#1e1e1e] p-4 rounded-xl border border-gray-200 dark:border-[#333] space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-[#858585] uppercase flex items-center gap-2">
+                <label className="text-[10px] font-bold text-gray-500 dark:text-[#858585] uppercase flex items-center gap-2">
                     <Film size={12} className="text-pink-400" /> VEO VIDEO GENERATOR
                 </label>
                 <span className="text-[8px] text-pink-500 font-bold bg-pink-500/10 px-2 py-0.5 rounded">v3.1 FAST</span>
@@ -106,7 +106,7 @@ const MarketingPanel: React.FC = () => {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe your ad: 'A sleek cinematic shot of a laptop showing high-performance code, neon blue lights...'"
-            className="w-full bg-[#3c3c3c] text-white text-xs p-3 rounded-lg h-24 outline-none border border-[#444] resize-none focus:border-pink-500"
+            className="w-full bg-gray-200 dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs p-3 rounded-lg h-24 outline-none border border-gray-300 dark:border-[#444] resize-none focus:border-pink-500"
             />
             
             <button
@@ -120,18 +120,18 @@ const MarketingPanel: React.FC = () => {
         </div>
 
         {/* Assets Section */}
-        <div className="bg-[#1e1e1e] rounded-xl border border-[#333] overflow-hidden min-h-[300px] flex flex-col">
-            <div className="p-2 bg-[#252526] border-b border-[#333] text-[10px] font-bold text-[#858585] uppercase tracking-widest flex justify-between items-center px-4">
+        <div className="bg-white dark:bg-[#1e1e1e] rounded-xl border border-gray-200 dark:border-[#333] overflow-hidden min-h-[300px] flex flex-col">
+            <div className="p-2 bg-gray-200 dark:bg-[#252526] border-b border-gray-300 dark:border-[#333] text-[10px] font-bold text-gray-500 dark:text-[#858585] uppercase tracking-widest flex justify-between items-center px-4">
                 <span>Asset Repository</span>
                 <History size={12} />
             </div>
             
             <div className="flex-grow p-4 space-y-4">
             {activeVideo && (
-                <div className="bg-black rounded-lg overflow-hidden border border-[#333] shadow-2xl animate-in zoom-in-95">
+                <div className="bg-black rounded-lg overflow-hidden border border-gray-300 dark:border-[#333] shadow-2xl animate-in zoom-in-95">
                     <video src={activeVideo} controls autoPlay className="w-full aspect-video" />
-                    <div className="p-2 flex justify-between items-center bg-[#252526]">
-                        <span className="text-[9px] text-[#858585] font-mono">RENDER_ID: VEO_{Date.now().toString().slice(-4)}</span>
+                    <div className="p-2 flex justify-between items-center bg-gray-200 dark:bg-[#252526]">
+                        <span className="text-[9px] text-gray-500 dark:text-[#858585] font-mono">RENDER_ID: VEO_{Date.now().toString().slice(-4)}</span>
                         <a href={activeVideo} download="ad.mp4" className="text-white bg-pink-600 px-3 py-1 rounded text-[9px] font-bold flex items-center gap-1 hover:bg-pink-500">
                             <Download size={10} /> EXPORT
                         </a>
@@ -141,7 +141,7 @@ const MarketingPanel: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
                 {assets.map(asset => (
-                <div key={asset.id} onClick={() => setActiveVideo(asset.url)} className={`group relative aspect-video bg-black rounded-lg border border-[#333] cursor-pointer hover:border-pink-500 transition-all overflow-hidden ${activeVideo === asset.url ? 'ring-1 ring-pink-500' : ''}`}>
+                <div key={asset.id} onClick={() => setActiveVideo(asset.url)} className={`group relative aspect-video bg-black rounded-lg border border-gray-300 dark:border-[#333] cursor-pointer hover:border-pink-500 transition-all overflow-hidden ${activeVideo === asset.url ? 'ring-1 ring-pink-500' : ''}`}>
                     <video src={asset.url} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                         <Play size={24} className="text-white drop-shadow-lg" />
@@ -151,7 +151,7 @@ const MarketingPanel: React.FC = () => {
             </div>
 
             {assets.length === 0 && !isGenerating && (
-                <div className="h-full flex flex-col items-center justify-center text-[#444] opacity-40 italic text-center px-8 mt-12">
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-[#444] opacity-40 italic text-center px-8 mt-12">
                 <TrendingUp size={32} className="mb-2" />
                 <p className="text-[10px] uppercase tracking-widest">Awaiting Campaign Data</p>
                 </div>

@@ -358,27 +358,27 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const isRootActive = persona === 'root';
 
   return (
-    <div className={`flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-full shadow-2xl relative overflow-hidden transition-colors duration-700 ${isRootActive ? 'ring-2 ring-white/10 ring-inset' : ''}`}>
-      <div className={`p-3 border-b border-[#333] bg-[#1e1e1e] flex flex-col gap-3 select-none z-10 transition-all ${isRootActive ? 'border-b-white/20' : ''}`}>
+    <div className={`flex flex-col h-full bg-gray-100 dark:bg-[#252526] border-l border-gray-300 dark:border-[#333] w-full max-w-full shadow-2xl relative overflow-hidden transition-colors duration-200 ${isRootActive ? 'ring-2 ring-black/10 dark:ring-white/10 ring-inset' : ''}`}>
+      <div className={`p-3 border-b border-gray-300 dark:border-[#333] bg-gray-200 dark:bg-[#1e1e1e] flex flex-col gap-3 select-none z-10 transition-all ${isRootActive ? 'border-b-black/20 dark:border-b-white/20' : ''}`}>
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
-             <h2 className={`text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 transition-all ${isRootActive ? 'text-white' : 'text-[#858585]'}`}>
+             <h2 className={`text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 transition-all ${isRootActive ? 'text-gray-900 dark:text-white' : 'text-gray-600 dark:text-[#858585]'}`}>
               {isRootActive ? <Skull size={14} className="text-white animate-pulse" /> : <Zap size={14} className="text-yellow-400" />} 
               {isRootActive ? 'MASTER OVERRIDE' : 'NEURAL DOCK'}
             </h2>
             {isRootActive && (
-               <div className="px-2 py-0.5 bg-white/10 border border-white/20 rounded text-[8px] font-black text-white animate-pulse uppercase tracking-tighter">
+               <div className="px-2 py-0.5 bg-gray-800/10 dark:bg-white/10 border border-gray-800/20 dark:border-white/20 rounded text-[8px] font-black text-gray-800 dark:text-white animate-pulse uppercase tracking-tighter">
                   Firewall: Bypassed
                </div>
             )}
-            <div className="flex items-center gap-1 bg-black/30 rounded-full px-1 py-0.5 border border-white/5">
+            <div className="flex items-center gap-1 bg-black/5 dark:bg-black/30 rounded-full px-1 py-0.5 border border-black/10 dark:border-white/5">
               <button 
                 onClick={toggleLiveSession}
                 disabled={isLiveConnecting}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold transition-all ${
                   isLiveActive 
-                    ? 'bg-emerald-600 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]' 
-                    : 'text-[#858585] hover:text-white'
+                    ? 'bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]' 
+                    : 'text-gray-600 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
                 {isLiveConnecting ? <Loader2 size={10} className="animate-spin" /> : isLiveActive ? <Activity size={10} className="animate-pulse" /> : <Radio size={10} />}
@@ -389,17 +389,17 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           <div className="flex items-center gap-2">
             <button 
               onClick={() => setIsThinking(!isThinking)}
-              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${isThinking ? 'bg-indigo-500/20 border-indigo-500 text-indigo-400' : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-white'}`}
+              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${isThinking ? 'bg-indigo-500/10 dark:bg-indigo-500/20 border-indigo-500 text-indigo-500 dark:text-indigo-400' : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white'}`}
             >
               <BrainCircuit size={12} /> THINKING
             </button>
             <button 
               onClick={() => setMode(mode === 'search' ? 'normal' : 'search')}
-              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${mode === 'search' ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-white'}`}
+              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${mode === 'search' ? 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-500 dark:text-blue-400' : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white'}`}
             >
               <Globe size={12} /> SEARCH
             </button>
-            <button onClick={handlePurgeHistory} className="text-[#858585] hover:text-white transition-colors p-1">
+            <button onClick={handlePurgeHistory} className="text-gray-500 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white transition-colors p-1">
               <Trash2 size={14} />
             </button>
           </div>
@@ -412,8 +412,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               onClick={() => setPersona(agent.id)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-md transition-all flex items-center gap-2 text-[10px] font-bold border ${
                 persona === agent.id 
-                  ? (agent.id === 'root' ? 'bg-white text-black border-white' : 'bg-white/10 border-white/40 text-white')
-                  : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-[#cccccc]'
+                  ? (agent.id === 'root' ? 'bg-gray-900 text-white dark:bg-white dark:text-black border-gray-900 dark:border-white' : 'bg-black/10 dark:bg-white/10 border-black/20 dark:border-white/40 text-gray-900 dark:text-white')
+                  : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-800 dark:hover:text-[#cccccc]'
               }`}
             >
               <span className={agent.id === 'root' && persona === 'root' ? 'text-black' : agent.color}>{agent.icon}</span>
@@ -423,7 +423,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       </div>
 
-      <div ref={scrollRef} className={`flex-grow min-h-0 overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/80' : 'bg-[#1e1e1e]/50'}`}>
+      <div ref={scrollRef} className={`flex-grow min-h-0 overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/90 dark:bg-black/80' : 'bg-gray-200/50 dark:bg-[#1e1e1e]/50'}`}>
         {filteredMessages.map((msg) => (
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} group/msgcontainer`}>
             {!msg.isSummary && (
@@ -442,10 +442,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             
             <div className={`relative max-w-[95%] p-4 rounded-xl text-[13px] ${
               msg.role === 'user' 
-                ? 'bg-[#007acc] text-white shadow-xl shadow-blue-500/10 rounded-tr-none' 
-                : (msg.persona === 'root' ? 'bg-white/5 text-white border border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.05)] rounded-tl-none' : 'bg-[#252526] text-[#d4d4d4] border border-[#333] shadow-lg rounded-tl-none')
+                ? 'bg-blue-600 text-white shadow-xl shadow-blue-500/10 rounded-tr-none' 
+                : (msg.persona === 'root' ? 'bg-gray-900/5 dark:bg-white/5 text-gray-800 dark:text-white border border-gray-900/10 dark:border-white/20 shadow-[0_0_20px_rgba(0,0,0,0.05)] dark:shadow-[0_0_20px_rgba(255,255,255,0.05)] rounded-tl-none' : 'bg-white dark:bg-[#252526] text-gray-800 dark:text-[#d4d4d4] border border-gray-300 dark:border-[#333] shadow-lg rounded-tl-none')
             }`}>
-              <div className="font-sans break-words prose prose-invert prose-sm max-w-none text-[12px] leading-relaxed">
+              <div className="font-sans break-words prose prose-sm max-w-none text-[12px] leading-relaxed dark:prose-invert">
                 <ReactMarkdown 
                   remarkPlugins={[remarkGfm]}
                   components={{
@@ -520,19 +520,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
       </div>
 
-      <div className={`p-4 border-t shadow-2xl relative transition-all ${isRootActive ? 'bg-[#0a0a0a] border-white/10' : 'bg-[#1e1e1e] border-[#333]'}`}>
+      <div className={`p-4 border-t shadow-2xl relative transition-all ${isRootActive ? 'bg-gray-300 dark:bg-[#0a0a0a] border-black/10 dark:border-white/10' : 'bg-gray-200 dark:bg-[#1e1e1e] border-gray-300 dark:border-[#333]'}`}>
         <div className="relative group flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <button 
               onClick={() => setShowPersonaMenu(!showPersonaMenu)}
-              className={`flex items-center gap-2 px-3 py-1.5 border rounded-md transition-all text-[10px] font-bold ${isRootActive ? 'bg-white text-black border-white' : 'bg-[#2d2d30] border-[#333] hover:bg-[#3c3c3c]'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 border rounded-md transition-all text-[10px] font-bold ${isRootActive ? 'bg-gray-900 text-white dark:bg-white dark:text-black border-gray-900 dark:border-white' : 'bg-gray-300 dark:bg-[#2d2d30] border-gray-400 dark:border-[#333] hover:bg-gray-400 dark:hover:bg-[#3c3c3c]'}`}
             >
               <span className={isRootActive ? 'text-black' : activePersonaData.color}>{activePersonaData.icon}</span>
               <span className="uppercase tracking-wider">{activePersonaData.label}</span>
               <ChevronUp size={12} className={`transition-transform ${showPersonaMenu ? 'rotate-180' : ''}`} />
             </button>
             <div className="flex gap-2">
-               <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-[#2d2d30] hover:bg-[#3c3c3c] rounded-lg text-[#858585] hover:text-white transition-all border border-[#333]">
+               <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-gray-300 dark:bg-[#2d2d30] hover:bg-gray-400 dark:hover:bg-[#3c3c3c] rounded-lg text-gray-600 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white transition-all border border-gray-400 dark:border-[#333]">
                  <Paperclip size={16} />
                </button>
                <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => {
@@ -547,7 +547,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
 
           {showPersonaMenu && (
-            <div className="absolute bottom-full left-0 mb-2 w-full bg-[#252526] border border-[#333] rounded-lg shadow-2xl z-[60] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200 max-h-[400px] overflow-y-auto custom-scrollbar">
+            <div className="absolute bottom-full left-0 mb-2 w-full bg-gray-100 dark:bg-[#252526] border border-gray-300 dark:border-[#333] rounded-lg shadow-2xl z-[60] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200 max-h-[400px] overflow-y-auto custom-scrollbar">
               {team.map((agent) => (
                 <button
                   key={agent.id}
@@ -555,14 +555,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     setPersona(agent.id);
                     setShowPersonaMenu(false);
                   }}
-                  className={`w-full flex items-center gap-3 p-3 hover:bg-[#37373d] transition-colors text-left group ${persona === agent.id ? 'bg-[#37373d]/50' : ''}`}
+                  className={`w-full flex items-center gap-3 p-3 hover:bg-gray-200 dark:hover:bg-[#37373d] transition-colors text-left group ${persona === agent.id ? 'bg-gray-200/50 dark:bg-[#37373d]/50' : ''}`}
                 >
-                  <div className={`p-2 rounded bg-black/20 ${agent.color}`}>
+                  <div className={`p-2 rounded bg-black/5 dark:bg-black/20 ${agent.color}`}>
                     {agent.icon}
                   </div>
                   <div className="flex-grow">
-                    <div className={`text-[10px] font-bold uppercase tracking-tight ${persona === agent.id ? 'text-white' : 'text-[#cccccc]'}`}>{agent.label}</div>
-                    <div className="text-[9px] text-[#858585] leading-tight mt-0.5">{agent.desc}</div>
+                    <div className={`text-[10px] font-bold uppercase tracking-tight ${persona === agent.id ? 'text-gray-900 dark:text-white' : 'text-gray-700 dark:text-[#cccccc]'}`}>{agent.label}</div>
+                    <div className="text-[9px] text-gray-500 dark:text-[#858585] leading-tight mt-0.5">{agent.desc}</div>
                   </div>
                 </button>
               ))}
@@ -575,13 +575,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
               placeholder={isLiveActive ? "NEURAL LINK ACTIVE..." : `COMMAND ${persona.toUpperCase()}...`}
-              className={`w-full text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 resize-none min-h-[80px] border transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''} ${isRootActive ? 'bg-black border-white/20 focus:ring-white/40' : 'bg-[#2d2d30] border-[#333] focus:ring-blue-500'}`}
+              className={`w-full text-gray-800 dark:text-white rounded-xl p-4 pr-24 pb-2 text-sm outline-none focus:ring-1 resize-none min-h-[80px] border transition-all ${isLiveActive ? 'opacity-30 pointer-events-none' : ''} ${isRootActive ? 'bg-white dark:bg-black border-gray-800/20 dark:border-white/20 focus:ring-gray-800/40 dark:focus:ring-white/40' : 'bg-gray-100 dark:bg-[#2d2d30] border-gray-300 dark:border-[#333] focus:ring-blue-500'}`}
             />
             <div className="absolute right-3 bottom-3 flex items-center gap-2">
               <button 
                 onClick={handleSend} 
                 disabled={loading || (!input.trim() && !attachedMedia) || isLiveActive} 
-                className={`p-2 rounded-lg transition-all shadow-lg disabled:opacity-50 ${isRootActive ? 'bg-white text-black hover:bg-zinc-200' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-500/20'}`}
+                className={`p-2 rounded-lg transition-all shadow-lg disabled:opacity-50 ${isRootActive ? 'bg-gray-900 text-white hover:bg-gray-700 dark:bg-white dark:text-black dark:hover:bg-zinc-200' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-500/20'}`}
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               </button>

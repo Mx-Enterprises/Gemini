@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert, Skull, Globe } from 'lucide-react';
+import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert, Skull, Globe, AlertCircle } from 'lucide-react';
 import { SidebarTab } from '../types';
 
 interface ActivityBarProps {
@@ -14,6 +14,7 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
     { id: 'search', icon: <Search size={22} />, label: 'Search' },
     { id: 'web', icon: <Globe size={22} />, label: 'Web Intelligence' },
     { id: 'git', icon: <GitBranch size={22} />, label: 'Source Control' },
+    { id: 'problems', icon: <AlertCircle size={22} />, label: 'Problems' },
     { id: 'ai', icon: <Sparkles size={22} />, label: 'AI Chat' },
     { id: 'auditor', icon: <ShieldAlert size={22} />, label: 'Kernel Auditor' },
     { id: 'war_room', icon: <Target size={22} />, label: 'War Room' },
@@ -31,20 +32,20 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
   ];
 
   return (
-    <div className="w-[50px] h-full bg-[#333333] flex flex-col items-center py-2 border-r border-[#2b2b2b] z-30">
+    <div className="w-[50px] h-full bg-gray-200 dark:bg-[#333333] flex flex-col items-center py-2 border-r border-gray-300 dark:border-[#2b2b2b] z-30">
       {items.map((item) => (
         <button
           key={item.id}
           onClick={() => setActiveTab(item.id)}
           className={`relative w-full aspect-square flex items-center justify-center transition-all group ${
             activeTab === item.id 
-              ? 'text-white' 
-              : 'text-[#858585] hover:text-[#d7d7d7]'
+              ? 'text-gray-900 dark:text-white' 
+              : 'text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-[#d7d7d7]'
           }`}
           title={item.label}
         >
           {activeTab === item.id && (
-            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_white]" />
+            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gray-800 dark:bg-white shadow-[0_0_10px] shadow-gray-800/50 dark:shadow-white/50" />
           )}
           <div className={`transition-transform duration-200 ${activeTab === item.id ? 'scale-110' : 'group-hover:scale-110'}`}>
             {item.icon}
@@ -54,12 +55,12 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
       <div className="flex-grow" />
       <button 
         onClick={() => setActiveTab('settings')} 
-        className="w-full aspect-square flex items-center justify-center text-[#858585] hover:text-white transition-colors"
+        className="w-full aspect-square flex items-center justify-center text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white transition-colors"
       >
         <Settings size={22} />
       </button>
       <button 
-        className="w-full aspect-square flex items-center justify-center text-[#858585] hover:text-white pb-2 transition-colors"
+        className="w-full aspect-square flex items-center justify-center text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white pb-2 transition-colors"
       >
         <User size={22} />
       </button>

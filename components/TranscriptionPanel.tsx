@@ -111,12 +111,12 @@ const TranscriptionPanel: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] p-4 text-[#cccccc]">
-      <h2 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] mb-6 flex items-center gap-2">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] p-4 text-gray-800 dark:text-[#cccccc]">
+      <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-[#969696] mb-6 flex items-center gap-2">
         <Mic size={14} className="text-blue-400" /> NEURAL TRANSCRIBER
       </h2>
 
-      <div className="flex flex-col items-center justify-center p-8 bg-[#1e1e1e] rounded-lg border border-[#333] mb-6 shadow-inner text-center">
+      <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-[#1e1e1e] rounded-lg border border-gray-200 dark:border-[#333] mb-6 shadow-inner text-center">
         <div className="relative mb-6">
           {isRecording && (
             <div className="absolute inset-0 bg-red-500/20 rounded-full animate-ping" />
@@ -127,10 +127,10 @@ const TranscriptionPanel: React.FC = () => {
             className={`w-16 h-16 rounded-full flex items-center justify-center transition-all relative z-10 ${
               isRecording 
                 ? 'bg-red-600 hover:bg-red-700 shadow-[0_0_20px_rgba(220,38,38,0.5)]' 
-                : 'bg-[#333] hover:bg-[#444] border border-[#444]'
+                : 'bg-gray-200 dark:bg-[#333] hover:bg-gray-300 dark:hover:bg-[#444] border border-gray-300 dark:border-[#444]'
             } disabled:opacity-50`}
           >
-            {isRecording ? <MicOff size={28} className="text-white" /> : <Mic size={28} className="text-blue-400" />}
+            {isRecording ? <MicOff size={28} className="text-white" /> : <Mic size={28} className="text-blue-500 dark:text-blue-400" />}
           </button>
         </div>
 
@@ -138,7 +138,7 @@ const TranscriptionPanel: React.FC = () => {
           {isRecording ? formatTime(recordingTime) : '0:00'}
         </div>
         
-        <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#858585]">
+        <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-gray-500 dark:text-[#858585]">
           {isRecording ? 'Listening...' : isProcessing ? 'Neural Processing...' : 'Ready for capture'}
         </p>
 
@@ -150,16 +150,16 @@ const TranscriptionPanel: React.FC = () => {
         )}
       </div>
 
-      <div className="flex-grow flex flex-col min-h-0 bg-[#1e1e1e] rounded-lg border border-[#333] overflow-hidden">
-        <div className="flex items-center justify-between px-3 py-2 bg-[#252526] border-b border-[#333]">
-          <span className="text-[10px] font-bold text-[#858585] uppercase flex items-center gap-2">
+      <div className="flex-grow flex flex-col min-h-0 bg-white dark:bg-[#1e1e1e] rounded-lg border border-gray-200 dark:border-[#333] overflow-hidden">
+        <div className="flex items-center justify-between px-3 py-2 bg-gray-100 dark:bg-[#252526] border-b border-gray-200 dark:border-[#333]">
+          <span className="text-[10px] font-bold text-gray-500 dark:text-[#858585] uppercase flex items-center gap-2">
             <Sparkles size={10} /> Results
           </span>
           <div className="flex gap-2">
             <button 
               onClick={copyToClipboard} 
               disabled={!transcription}
-              className="p-1.5 hover:bg-[#333] rounded transition-colors text-[#858585] hover:text-white disabled:opacity-30"
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-[#333] rounded transition-colors text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white disabled:opacity-30"
               title="Copy to Clipboard"
             >
               {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
@@ -167,7 +167,7 @@ const TranscriptionPanel: React.FC = () => {
             <button 
               onClick={downloadTranscription}
               disabled={!transcription}
-              className="p-1.5 hover:bg-[#333] rounded transition-colors text-[#858585] hover:text-white disabled:opacity-30"
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-[#333] rounded transition-colors text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white disabled:opacity-30"
               title="Download as Text"
             >
               <Download size={14} />
@@ -175,7 +175,7 @@ const TranscriptionPanel: React.FC = () => {
             <button 
               onClick={() => setTranscription('')}
               disabled={!transcription}
-              className="p-1.5 hover:bg-[#333] rounded transition-colors text-[#858585] hover:text-red-400 disabled:opacity-30"
+              className="p-1.5 hover:bg-gray-200 dark:hover:bg-[#333] rounded transition-colors text-gray-500 dark:text-[#858585] hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30"
               title="Clear Results"
             >
               <Trash2 size={14} />
@@ -185,11 +185,11 @@ const TranscriptionPanel: React.FC = () => {
         
         <div className="flex-grow p-4 overflow-y-auto custom-scrollbar">
           {transcription ? (
-            <p className="text-sm leading-relaxed font-sans whitespace-pre-wrap select-text">
+            <p className="text-sm leading-relaxed font-sans whitespace-pre-wrap select-text text-gray-800 dark:text-white">
               {transcription}
             </p>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-[#444] text-center px-4">
+            <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-[#444] text-center px-4">
               <Brain size={32} className="mb-4 opacity-20" />
               <p className="text-[11px] font-mono leading-relaxed italic opacity-40 uppercase tracking-widest">
                 Transcription output will appear here after neural capture.
@@ -200,11 +200,11 @@ const TranscriptionPanel: React.FC = () => {
       </div>
 
       <div className="mt-6 p-4 bg-blue-500/5 border border-blue-500/10 rounded-lg">
-        <h4 className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+        <h4 className="text-[10px] font-bold text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-2 flex items-center gap-2">
            <Brain size={12} /> Technical Logic
         </h4>
-        <p className="text-[11px] text-[#858585] leading-relaxed">
-          Powered by <code className="text-[#cccccc] font-mono">gemini-3-flash-preview</code>. High-fidelity audio capture is processed through local buffers before neural transmission.
+        <p className="text-[11px] text-gray-500 dark:text-[#858585] leading-relaxed">
+          Powered by <code className="text-gray-700 dark:text-[#cccccc] font-mono">gemini-3-flash-preview</code>. High-fidelity audio capture is processed through local buffers before neural transmission.
         </p>
       </div>
     </div>

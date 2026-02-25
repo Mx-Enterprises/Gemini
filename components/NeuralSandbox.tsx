@@ -50,29 +50,29 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
   }, [files]);
 
   return (
-    <div className="flex-grow flex flex-col h-full bg-[#1a1a1a] overflow-hidden relative">
-      <div className="h-10 bg-[#252526] border-b border-[#333] flex items-center justify-between px-4 select-none">
+    <div className="flex-grow flex flex-col h-full bg-gray-100 dark:bg-[#1a1a1a] overflow-hidden relative">
+      <div className="h-10 bg-gray-200 dark:bg-[#252526] border-b border-gray-300 dark:border-[#333] flex items-center justify-between px-4 select-none">
         <div className="flex items-center gap-3">
             <Zap size={14} className="text-yellow-400" />
-            <span className="text-[10px] font-bold text-white uppercase tracking-widest">Neural Runtime Preview</span>
+            <span className="text-[10px] font-bold text-gray-800 dark:text-white uppercase tracking-widest">Neural Runtime Preview</span>
             <div className="flex items-center gap-1 bg-emerald-900/20 border border-emerald-500/20 px-2 py-0.5 rounded text-[9px] font-bold text-emerald-400">
                 <ShieldCheck size={10} /> SANDBOX ACTIVE
             </div>
         </div>
         <div className="flex items-center gap-2">
-            <button className="p-1.5 hover:bg-[#333] rounded text-[#858585] hover:text-white transition-colors">
+            <button className="p-1.5 hover:bg-gray-300 dark:hover:bg-[#333] rounded text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white transition-colors">
                 <RefreshCw size={14} />
             </button>
-            <button onClick={onClose} className="p-1.5 hover:bg-red-600/20 rounded text-[#858585] hover:text-red-400 transition-colors">
+            <button onClick={onClose} className="p-1.5 hover:bg-red-600/10 dark:hover:bg-red-600/20 rounded text-gray-500 dark:text-[#858585] hover:text-red-500 dark:hover:text-red-400 transition-colors">
                 <X size={14} />
             </button>
         </div>
       </div>
 
-      <div className="flex-grow flex items-center justify-center p-8 bg-[#1e1e1e]">
-         <div className="w-full max-w-lg aspect-[9/19] sm:aspect-[3/4] bg-black rounded-[3rem] border-[8px] border-[#333] shadow-[0_0_100px_rgba(0,0,0,0.5)] overflow-hidden relative">
+      <div className="flex-grow flex items-center justify-center p-8 bg-gray-200 dark:bg-[#1e1e1e]">
+         <div className="w-full max-w-lg aspect-[9/19] sm:aspect-[3/4] bg-white dark:bg-black rounded-[3rem] border-[8px] border-gray-300 dark:border-[#333] shadow-[0_0_100px_rgba(0,0,0,0.5)] overflow-hidden relative">
              {/* Device Notch */}
-             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-[#333] rounded-b-2xl z-20" />
+             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-gray-300 dark:bg-[#333] rounded-b-2xl z-20" />
              
              <iframe 
                 srcDoc={sandboxContent}
@@ -82,7 +82,7 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
                 sandbox="allow-scripts allow-popups allow-modals" 
              />
 
-             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-12 h-1 bg-[#333] rounded-full" />
+             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-12 h-1 bg-gray-300 dark:bg-[#333] rounded-full" />
          </div>
       </div>
 

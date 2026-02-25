@@ -167,15 +167,15 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] border-l border-[#333] w-full max-w-lg p-4">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-[#969696] mb-4 flex items-center gap-2 select-none">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] border-l border-gray-200 dark:border-[#333] w-full max-w-lg p-4">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-[#969696] mb-4 flex items-center gap-2 select-none">
         <Swords size={14} className="text-red-400" /> 1-Man Army Console
       </h2>
 
       {/* Input Area */}
-      <div className="bg-[#1e1e1e] p-4 rounded-lg border border-[#333] shadow-lg mb-4">
+      <div className="bg-white dark:bg-[#1e1e1e] p-4 rounded-lg border border-gray-200 dark:border-[#333] shadow-lg mb-4">
         <div className="flex justify-between items-center mb-2">
-            <label className="text-[10px] font-bold text-[#858585] uppercase block">Mission Objective</label>
+            <label className="text-[10px] font-bold text-gray-500 dark:text-[#858585] uppercase block">Mission Objective</label>
             {isRecording && <span className="text-[10px] text-red-500 font-bold animate-pulse flex items-center gap-1">● RECORDING VOICE COMMAND</span>}
         </div>
         <div className="relative mb-3">
@@ -183,7 +183,7 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
               value={mission}
               onChange={(e) => setMission(e.target.value)}
               placeholder={isRecording ? "Listening..." : "e.g., 'Build a fully functional Tetris game using React and Canvas'"}
-              className={`w-full bg-[#3c3c3c] text-white text-xs p-3 rounded-lg h-24 outline-none border resize-none transition-colors pr-10 ${isRecording ? 'border-red-500/50 bg-red-900/10' : 'border-[#444] focus:border-red-500'}`}
+              className={`w-full bg-gray-200 dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs p-3 rounded-lg h-24 outline-none border resize-none transition-colors pr-10 ${isRecording ? 'border-red-500/50 bg-red-100 dark:bg-red-900/10' : 'border-gray-300 dark:border-[#444] focus:border-red-500'}`}
               disabled={isWorking}
             />
             <button
@@ -192,7 +192,7 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
                 className={`absolute bottom-2 right-2 p-2 rounded-full transition-all flex items-center justify-center ${
                     isRecording 
                     ? 'bg-red-600 hover:bg-red-700 text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] scale-110' 
-                    : 'bg-[#2d2d30] text-[#858585] hover:text-white border border-[#444] hover:border-white/20'
+                    : 'bg-gray-200 dark:bg-[#2d2d30] text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white border border-gray-300 dark:border-[#444] hover:border-gray-400 dark:hover:border-white/20'
                 }`}
                 title={isRecording ? "Stop Recording" : "Dictate Mission"}
             >
@@ -213,8 +213,8 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
       </div>
 
       {/* Progress / Steps Area */}
-      <div className="flex-grow overflow-hidden flex flex-col bg-[#1e1e1e] rounded-lg border border-[#333] relative">
-        <div className="p-2 border-b border-[#333] bg-[#252526] text-[10px] font-bold text-[#858585] uppercase flex justify-between items-center">
+      <div className="flex-grow overflow-hidden flex flex-col bg-white dark:bg-[#1e1e1e] rounded-lg border border-gray-200 dark:border-[#333] relative">
+        <div className="p-2 border-b border-gray-200 dark:border-[#333] bg-gray-100 dark:bg-[#252526] text-[10px] font-bold text-gray-500 dark:text-[#858585] uppercase flex justify-between items-center">
             <span>Operation Log</span>
             {generatedFiles.length > 0 && !isWorking && (
                 <button 
@@ -228,7 +228,7 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
         
         <div ref={scrollRef} className="flex-grow overflow-y-auto p-3 space-y-3 custom-scrollbar">
           {steps.length === 0 && (
-            <div className="h-full flex flex-col items-center justify-center text-[#444] opacity-50">
+            <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-[#444] opacity-50">
               <Swords size={32} className="mb-2" />
               <p className="text-[10px] uppercase tracking-widest">Systems Standby</p>
             </div>
@@ -237,7 +237,7 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
           {steps.map((step) => (
             <div key={step.id} className="animate-in fade-in slide-in-from-left-2 duration-300">
               <div className="flex items-center gap-2 mb-1">
-                <div className={`p-1 rounded bg-[#2d2d2d] border border-[#333]`}>
+                <div className={`p-1 rounded bg-gray-200 dark:bg-[#2d2d2d] border border-gray-300 dark:border-[#333]`}>
                    {getAgentIcon(step.agent)}
                 </div>
                 <span className={`text-[10px] font-bold uppercase tracking-wide ${
@@ -255,17 +255,17 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
                 </span>
               </div>
               <div className={`ml-7 text-[11px] leading-relaxed p-2 rounded border ${
-                 step.status === 'failed' ? 'bg-red-900/10 border-red-900/30 text-red-300' : 
-                 'bg-[#2d2d2d] border-[#333] text-[#cccccc]'
+                 step.status === 'failed' ? 'bg-red-100 dark:bg-red-900/10 border-red-200 dark:border-red-900/30 text-red-700 dark:text-red-300' : 
+                 'bg-gray-100 dark:bg-[#2d2d30] border-gray-200 dark:border-[#333] text-gray-800 dark:text-[#cccccc]'
               }`}>
                 {step.message}
                 {step.output && (
-                    <div className="mt-2 pt-2 border-t border-white/5">
-                        <div className="flex items-center justify-between text-[9px] text-[#858585] mb-1">
+                    <div className="mt-2 pt-2 border-t border-gray-200 dark:border-white/5">
+                        <div className="flex items-center justify-between text-[9px] text-gray-500 dark:text-[#858585] mb-1">
                             <span className="font-mono">{step.fileName || 'Output'}</span>
                             <span className="uppercase">Preview</span>
                         </div>
-                        <div className="font-mono text-[10px] opacity-70 line-clamp-4 bg-black/20 p-1.5 rounded">
+                        <div className="font-mono text-[10px] opacity-70 line-clamp-4 bg-gray-200 dark:bg-black/20 p-1.5 rounded">
                             {step.output.substring(0, 200)}...
                         </div>
                     </div>

@@ -4,6 +4,7 @@ export interface Message {
   role: 'user' | 'assistant' | 'system';
   content: string;
   type?: 'text' | 'image' | 'code';
+  timestamp?: number;
   model?: string;
   groundingUrls?: { title: string; uri: string }[];
   imageUrl?: string;
@@ -81,7 +82,26 @@ export interface MemoryFragment {
 
 export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'cfo' | 'secretary' | 'app_dev' | 'legal' | 'sales' | 'hr';
 
-export type SidebarTab = 'explorer' | 'search' | 'web' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription' | 'army' | 'root_army' | 'business' | 'boardroom' | 'blueprint' | 'marketing' | 'war_room' | 'auditor';
+export type SidebarTab = 'explorer' | 'search' | 'web' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription' | 'army' | 'root_army' | 'business' | 'boardroom' | 'blueprint' | 'marketing' | 'war_room' | 'auditor' | 'problems' | 'orchestrator';
+
+export interface OrchestrationTask {
+  id: string;
+  title: string;
+  description: string;
+  assignedPersona: ChatPersona;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  result?: string;
+  dependencies: string[]; // IDs of tasks that must be completed first
+}
+
+export interface TaskOrchestration {
+  id: string;
+  originalRequest: string;
+  tasks: OrchestrationTask[];
+  status: 'planning' | 'executing' | 'completed' | 'failed';
+  finalResult?: string;
+  timestamp: number;
+}
 
 export interface ArmyStep {
   id: string;

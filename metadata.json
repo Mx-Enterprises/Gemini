@@ -1,8 +1,5 @@
 {
-  "name": "Master Chief AI",
-  "description": "A VS Code-inspired AI development environment featuring Gemini 3 Pro for coding assistance, Search Grounding for real-time data, and Nano Banana for AI image editing.",
-  "requestFramePermissions": [
-    "microphone",
-    "camera"
-  ]
+  "name": "LSP Explorer",
+  "description": "A technical guide and interactive demonstration of the Language Server Protocol (LSP), featuring a Node.js server implementation for lifecycle management.",
+  "requestFramePermissions": []
 }

@@ -25,11 +25,14 @@ import NeuralSandbox from './components/NeuralSandbox';
 import KernelAuditor from './components/KernelAuditor';
 import WebSearchPanel from './components/WebSearchPanel'; // NEW
 import CommandPalette from './components/CommandPalette';
-import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification } from './types';
-import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit } from 'lucide-react';
+import OrchestrationPanel from './components/OrchestrationPanel';
+import ProblemsPanel from './components/ProblemsPanel';
+import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor } from './types';
+import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit, Sun, Moon } from 'lucide-react';
 import { memoryService } from './services/memoryService';
 import { loggerService } from './services/loggerService';
 import { notificationService } from './services/notificationService';
+import { collaborationService } from './services/collaborationService';
 
 const INITIAL_FS: FileSystemItem[] = [
   { id: 'root_src', name: 'src', type: 'folder', parentId: null },
@@ -76,14 +79,23 @@ const App: React.FC = () => {
   // Command Palette State
   const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
 
-  const [chatMessages, setChatMessages] = useState<Message[]>(() => memoryService.getChatHistory());
+  const [chatMessages, setChatMessages] = useState<Message[]>(() => {
+    const saved = memoryService.getChatHistory();
+    return saved.map(m => ({ ...m, timestamp: m.timestamp || Date.now() }));
+  });
   const [chatPersona, setChatPersona] = useState<ChatPersona>('engineer');
   const [chatMode, setChatMode] = useState<'normal' | 'search' | 'fast'>('normal');
   const [chatIsThinking, setChatIsThinking] = useState(false);
   const [chatInput, setChatInput] = useState('');
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>(
+    () => (localStorage.getItem('themeMode') as 'dark' | 'light') || 'dark'
+  );
   
   // Notifications State
   const [notifications, setNotifications] = useState<Notification[]>([]);
+
+  // Collaboration State
+  const [remoteCursors, setRemoteCursors] = useState<Record<string, RemoteCursor>>({});
 
   // Theming Variables based on Persona
   const getThemeColors = () => {
@@ -96,6 +108,13 @@ const App: React.FC = () => {
     }
   };
   const theme = getThemeColors();
+
+  useEffect(() => {
+    const root = window.document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(themeMode);
+    localStorage.setItem('themeMode', themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     // Attempt to prompt for key if needed, but don't block UI
@@ -115,6 +134,38 @@ const App: React.FC = () => {
     
     const unsubNotify = notificationService.subscribe(setNotifications);
     
+    // Collaboration listener
+    const unsubCollab = collaborationService.onMessage((msg) => {
+      if (msg.type === 'content_change') {
+        if (msg.senderId !== collaborationService.myId) {
+          setFileSystem(prev => prev.map(f => f.id === msg.fileId ? { ...f, content: msg.content } : f));
+        }
+      } else if (msg.type === 'cursor_move' || msg.type === 'heartbeat') {
+        if (msg.senderId !== collaborationService.myId) {
+          const cursor = msg.type === 'cursor_move' ? msg.cursor : {
+            id: msg.senderId,
+            name: msg.name,
+            color: msg.color,
+            fileId: msg.fileId,
+            line: msg.line,
+            ch: msg.ch
+          };
+          setRemoteCursors(prev => ({
+            ...prev,
+            [cursor.id]: cursor
+          }));
+        }
+      }
+    });
+
+    // Heartbeat interval
+    const heartbeatInterval = setInterval(() => {
+      if (activeFileId) {
+        // Send a heartbeat to keep cursor alive
+        collaborationService.sendHeartbeat(activeFileId, 1, 1);
+      }
+    }, 5000);
+
     // Keybind for Palette
     const handleKeyDown = (e: KeyboardEvent) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -126,6 +177,8 @@ const App: React.FC = () => {
 
     return () => {
         unsubNotify();
+        unsubCollab();
+        clearInterval(heartbeatInterval);
         window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
@@ -152,6 +205,7 @@ const App: React.FC = () => {
   const updateFileContent = (newContent: string) => {
     if (!activeFileId) return;
     setFileSystem(prev => prev.map(f => f.id === activeFileId ? { ...f, content: newContent } : f));
+    collaborationService.broadcastContent(activeFileId, newContent);
   };
 
   const handleApplyCode = (code: string) => {
@@ -206,7 +260,7 @@ const App: React.FC = () => {
   const projectFiles: File[] = fileSystem.filter(item => item.type === 'file').map(item => ({ id: item.id, name: item.name, content: item.content || '', language: item.language || 'typescript' }));
   const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
 
-  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor');
+  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor' || activeTab === 'orchestrator');
 
   // Notification Icon Helper
   const getNotifyIcon = (type: Notification['type']) => {
@@ -219,9 +273,17 @@ const App: React.FC = () => {
      }
   };
 
+  const toggleTheme = () => {
+    setThemeMode(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
   return (
     <div 
-        className="h-screen w-screen flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden relative transition-colors duration-700"
+        className={`h-screen w-screen flex flex-col overflow-hidden relative transition-colors duration-200 ${
+          themeMode === 'dark'
+            ? 'bg-[#1e1e1e] text-[#cccccc]'
+            : 'bg-white text-gray-800'
+        }`}
         style={{
             '--vscode-accent': theme.accent,
             '--vscode-border': theme.border,
@@ -259,6 +321,7 @@ const App: React.FC = () => {
           {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={(id) => setActiveFileId(id)} />}
           {activeTab === 'memory' && <MemoryPanel />}
           {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
+          {activeTab === 'problems' && <ProblemsPanel />}
           {activeTab === 'transcription' && <TranscriptionPanel />}
           <div onMouseDown={() => { isResizing.current = 'sidebar'; document.body.style.cursor = 'col-resize'; }} className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 group" />
         </div>
@@ -269,7 +332,13 @@ const App: React.FC = () => {
                 <NeuralSandbox files={fileSystem} onClose={() => setIsPreviewOpen(false)} />
             ) : currentFileItem ? (
               isImageFile ? <ImageViewer content={currentFileItem.content || ''} fileName={currentFileItem.name} onClose={() => setActiveFileId(null)} />
-              : <Editor content={currentFileItem.content || ''} onChange={updateFileContent} fileName={currentFileItem.name} fileId={currentFileItem.id} remoteCursors={[]} />
+              : <Editor 
+                  content={currentFileItem.content || ''} 
+                  onChange={updateFileContent} 
+                  fileName={currentFileItem.name} 
+                  fileId={currentFileItem.id} 
+                  remoteCursors={Object.values(remoteCursors).filter(c => c.fileId === currentFileItem.id)} 
+                />
             ) : (
               <ProjectDashboard />
             )}
@@ -305,6 +374,10 @@ const App: React.FC = () => {
         <div className="flex items-center gap-4">
           <button onClick={() => setIsTerminalOpen(!isTerminalOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><TermIcon size={12} /> TERMINAL</button>
           <button onClick={() => setIsPreviewOpen(!isPreviewOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><Monitor size={12} /> {isPreviewOpen ? 'EDITOR' : 'SANDBOX'}</button>
+          <button onClick={toggleTheme} className="flex items-center gap-1.5 hover:text-white transition-colors">
+            {themeMode === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
+            {themeMode === 'dark' ? 'LIGHT' : 'DARK'} MODE
+          </button>
         </div>
         <div className="flex items-center gap-4 font-mono">
             <div className="flex items-center gap-2" style={{ color: theme.accent }}>

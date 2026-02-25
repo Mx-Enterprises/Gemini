@@ -306,15 +306,15 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                 onDrop={(e) => item.type === 'folder' ? handleDrop(e, item.id) : null}
                 onClick={() => item.type === 'file' ? onSelectFile(item.id) : null}
                 onContextMenu={(e) => handleContextMenu(e, item)}
-                className={`group flex items-center gap-1.5 py-1 px-2 cursor-pointer transition-colors border-l-2 hover:bg-[#2a2d2e] ${
+                className={`group flex items-center gap-1.5 py-1 px-2 cursor-pointer transition-colors border-l-2 hover:bg-gray-200 dark:hover:bg-[#2a2d2e] ${
                   activeFileId === item.id && item.type === 'file' 
-                    ? 'bg-[#37373d] text-white border-blue-500 font-medium' 
-                    : 'border-transparent text-[#858585]'
-                } ${isDragOver ? 'bg-blue-500/20' : ''}`}
+                    ? 'bg-blue-100 dark:bg-[#37373d] text-blue-800 dark:text-white border-blue-500 font-medium' 
+                    : 'border-transparent text-gray-600 dark:text-[#858585]'
+                } ${isDragOver ? 'bg-blue-500/10 dark:bg-blue-500/20' : ''}`}
                 style={{ paddingLeft: `${level * 12 + 8}px` }}
               >
                 {item.type === 'folder' ? (
-                  <span onClick={(e) => toggleFolder(item.id, e)} className="p-0.5 hover:bg-[#3c3c3c] rounded text-[#c5c5c5]">
+                  <span onClick={(e) => toggleFolder(item.id, e)} className="p-0.5 hover:bg-gray-300 dark:hover:bg-[#3c3c3c] rounded text-gray-500 dark:text-[#c5c5c5]">
                     {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   </span>
                 ) : (
@@ -337,10 +337,10 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                     onBlur={() => handleRenameSubmit(item.id)}
                     onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit(item.id)}
                     onClick={(e) => e.stopPropagation()}
-                    className="bg-[#3c3c3c] text-white text-xs px-1 rounded outline-none border border-blue-500 w-full"
+                    className="bg-white dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs px-1 rounded outline-none border border-blue-500 w-full"
                   />
                 ) : (
-                  <span className="text-[11px] font-mono truncate flex-grow">{item.name}</span>
+                  <span className="text-[11px] font-mono truncate flex-grow text-gray-800 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white">{item.name}</span>
                 )}
               </div>
               {item.type === 'folder' && isExpanded && (
@@ -357,45 +357,45 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 
   return (
     <div 
-      className="flex flex-col h-full bg-[#252526] relative"
+      className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] relative"
       onDragOver={(e) => handleDragOver(e, null)}
       onDrop={(e) => handleDrop(e, null)}
       onContextMenu={(e) => handleContextMenu(e, null)}
     >
-      <div className="flex flex-col gap-2 p-4 pb-2 border-b border-[#333]">
+      <div className="flex flex-col gap-2 p-4 pb-2 border-b border-gray-200 dark:border-[#333]">
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] flex items-center gap-2">
+          <h3 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-[#969696] flex items-center gap-2">
             WORKSPACE {isImporting && <span className="text-blue-400 animate-pulse text-[9px]">(IMPORTING...)</span>}
             {isZipping && <span className="text-emerald-400 animate-pulse text-[9px]">(ZIPPING...)</span>}
           </h3>
           <div className="flex gap-0.5">
-            <button onClick={() => onCreateItem('file', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New File">
+            <button onClick={() => onCreateItem('file', null)} className="p-1.5 text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-[#3c3c3c] rounded" title="New File">
               <FilePlus size={14} />
             </button>
-            <button onClick={() => onCreateItem('folder', null)} className="p-1.5 text-[#858585] hover:text-white hover:bg-[#3c3c3c] rounded" title="New Folder">
+            <button onClick={() => onCreateItem('folder', null)} className="p-1.5 text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-[#3c3c3c] rounded" title="New Folder">
               <FolderPlus size={14} />
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[#333]">
+        <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-gray-200 dark:border-[#333]">
            <button 
              onClick={handleDownloadWorkspace}
              disabled={isZipping}
-             className="w-full bg-[#37373d] hover:bg-[#444] text-[#cccccc] hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-[#444] transition-all disabled:opacity-50"
+             className="w-full bg-gray-200 dark:bg-[#37373d] hover:bg-gray-300 dark:hover:bg-[#444] text-gray-700 dark:text-[#cccccc] hover:text-gray-900 dark:hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-gray-300 dark:border-[#444] transition-all disabled:opacity-50"
            >
               <Archive size={12} /> DOWNLOAD WORKSPACE (ZIP)
            </button>
            <div className="flex gap-2">
              <button 
                onClick={() => folderInputRef.current?.click()}
-               className="flex-1 bg-[#37373d] hover:bg-[#444] text-[#cccccc] hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-[#444] transition-all"
+               className="flex-1 bg-gray-200 dark:bg-[#37373d] hover:bg-gray-300 dark:hover:bg-[#444] text-gray-700 dark:text-[#cccccc] hover:text-gray-900 dark:hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-gray-300 dark:border-[#444] transition-all"
              >
                 <FolderInput size={12} /> OPEN FOLDER
              </button>
              <button 
                onClick={() => zipInputRef.current?.click()}
-               className="flex-1 bg-[#37373d] hover:bg-[#444] text-[#cccccc] hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-[#444] transition-all"
+               className="flex-1 bg-gray-200 dark:bg-[#37373d] hover:bg-gray-300 dark:hover:bg-[#444] text-gray-700 dark:text-[#cccccc] hover:text-gray-900 dark:hover:text-white py-1.5 rounded text-[10px] font-bold flex items-center justify-center gap-1.5 border border-gray-300 dark:border-[#444] transition-all"
              >
                 <FileArchive size={12} /> IMPORT ZIP
              </button>
@@ -416,7 +416,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
       {/* Context Menu */}
       {contextMenu && (
         <div 
-            className="fixed z-50 bg-[#252526] border border-[#454545] rounded-lg shadow-2xl py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100"
+            className="fixed z-50 bg-gray-100 dark:bg-[#252526] border border-gray-300 dark:border-[#454545] rounded-lg shadow-2xl py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100"
             style={{ top: contextMenu.y, left: contextMenu.x }}
             onClick={(e) => e.stopPropagation()}
         >
@@ -424,39 +424,39 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                 <>
                     {contextMenu.item.type === 'folder' && (
                         <>
-                            <button onClick={() => { onCreateItem('file', contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                            <button onClick={() => { onCreateItem('file', contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                                 <FilePlus size={12} /> New File
                             </button>
-                            <button onClick={() => { onCreateItem('folder', contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                            <button onClick={() => { onCreateItem('folder', contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                                 <FolderPlus size={12} /> New Folder
                             </button>
-                             <button onClick={() => triggerUpload(contextMenu.item!.id)} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                             <button onClick={() => triggerUpload(contextMenu.item!.id)} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                                 <Upload size={12} /> Upload Asset
                             </button>
                             <div className="h-px bg-[#454545] my-1" />
                         </>
                     )}
-                    <button onClick={() => startRename(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                    <button onClick={() => startRename(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <Edit2 size={12} /> Rename
                     </button>
-                    <button onClick={() => handleDownloadItem(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                    <button onClick={() => handleDownloadItem(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <Download size={12} /> Download {contextMenu.item.type === 'folder' ? 'Zip' : ''}
                     </button>
-                    <div className="h-px bg-[#454545] my-1" />
-                    <button onClick={() => { onDeleteItem(contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-red-400 hover:bg-red-600 hover:text-white flex items-center gap-2">
+                    <div className="h-px bg-gray-200 dark:bg-[#454545] my-1" />
+                    <button onClick={() => { onDeleteItem(contextMenu.item!.id); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-red-500 dark:text-red-400 hover:bg-red-500 hover:text-white flex items-center gap-2">
                         <Trash2 size={12} /> Delete
                     </button>
                 </>
             ) : (
                 <>
-                     <button onClick={() => { onCreateItem('file', null); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                     <button onClick={() => { onCreateItem('file', null); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <FilePlus size={12} /> New Root File
                     </button>
-                    <button onClick={() => { onCreateItem('folder', null); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                    <button onClick={() => { onCreateItem('folder', null); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <FolderPlus size={12} /> New Root Folder
                     </button>
                     <div className="h-px bg-[#454545] my-1" />
-                    <button onClick={handleDownloadWorkspace} className="w-full text-left px-3 py-1.5 text-[11px] text-[#cccccc] hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                    <button onClick={handleDownloadWorkspace} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <Archive size={12} /> Download Workspace
                     </button>
                 </>

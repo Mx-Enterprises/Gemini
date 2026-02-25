@@ -114,21 +114,21 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#252526] text-[#cccccc] select-none">
-      <div className="p-4 border-b border-[#1a1a1a] bg-[#1e1e1e]/50">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#252526] text-gray-800 dark:text-[#cccccc] select-none">
+      <div className="p-4 border-b border-gray-200 dark:border-[#1a1a1a] bg-gray-200 dark:bg-[#1e1e1e]/50">
         <div className="flex items-center gap-2 mb-4">
           <button 
             onClick={() => setIsReplaceOpen(!isReplaceOpen)}
-            className={`p-1 hover:bg-[#3c3c3c] rounded transition-transform ${isReplaceOpen ? 'rotate-90' : ''}`}
+            className={`p-1 hover:bg-gray-300 dark:hover:bg-[#3c3c3c] rounded transition-transform ${isReplaceOpen ? 'rotate-90' : ''}`}
           >
             <ChevronRight size={14} />
           </button>
-          <h2 className="text-[10px] font-bold uppercase tracking-widest text-[#969696] flex items-center gap-2 flex-grow">
+          <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-[#969696] flex items-center gap-2 flex-grow">
             SEARCH & REPLACE
           </h2>
           <button 
             onClick={() => { setQuery(''); setReplaceQuery(''); }}
-            className="p-1 hover:bg-[#3c3c3c] rounded text-[#858585] hover:text-white"
+            className="p-1 hover:bg-gray-300 dark:hover:bg-[#3c3c3c] rounded text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white"
             title="Clear Search"
           >
             <Trash2 size={12} />
@@ -142,26 +142,26 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search patterns..."
-              className="w-full bg-[#3c3c3c] border border-[#3c3c3c] focus:border-blue-500 outline-none text-xs p-2 rounded pr-24 font-mono"
+              className="w-full bg-gray-200 dark:bg-[#3c3c3c] border border-gray-300 dark:border-[#3c3c3c] focus:border-blue-500 outline-none text-xs p-2 rounded pr-24 font-mono"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
               <button 
                 onClick={() => setCaseSensitive(!caseSensitive)}
-                className={`p-1 rounded hover:bg-[#4c4c4c] transition-colors ${caseSensitive ? 'text-blue-400 bg-blue-500/10' : 'text-[#858585]'}`}
+                className={`p-1 rounded hover:bg-gray-300 dark:hover:bg-[#4c4c4c] transition-colors ${caseSensitive ? 'text-blue-500 bg-blue-500/10' : 'text-gray-500 dark:text-[#858585]'}`}
                 title="Match Case (Ab)"
               >
                 <CaseSensitive size={14} />
               </button>
               <button 
                 onClick={() => setWholeWord(!wholeWord)}
-                className={`p-1 rounded hover:bg-[#4c4c4c] transition-colors ${wholeWord ? 'text-blue-400 bg-blue-500/10' : 'text-[#858585]'}`}
+                className={`p-1 rounded hover:bg-gray-300 dark:hover:bg-[#4c4c4c] transition-colors ${wholeWord ? 'text-blue-500 bg-blue-500/10' : 'text-gray-500 dark:text-[#858585]'}`}
                 title="Match Whole Word ([ ])"
               >
                 <Type size={14} />
               </button>
               <button 
                 onClick={() => setUseRegex(!useRegex)}
-                className={`p-1 rounded hover:bg-[#4c4c4c] transition-colors ${useRegex ? 'text-blue-400 bg-blue-500/10' : 'text-[#858585]'}`}
+                className={`p-1 rounded hover:bg-gray-300 dark:hover:bg-[#4c4c4c] transition-colors ${useRegex ? 'text-blue-500 bg-blue-500/10' : 'text-gray-500 dark:text-[#858585]'}`}
                 title="Use Regular Expression (.*)"
               >
                 <Regex size={14} />
@@ -177,13 +177,13 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
                   value={replaceQuery}
                   onChange={(e) => setReplaceQuery(e.target.value)}
                   placeholder="Replace with..."
-                  className="w-full bg-[#3c3c3c] border border-[#3c3c3c] focus:border-blue-500 outline-none text-xs p-2 rounded font-mono"
+                  className="w-full bg-gray-200 dark:bg-[#3c3c3c] border border-gray-300 dark:border-[#3c3c3c] focus:border-blue-500 outline-none text-xs p-2 rounded font-mono"
                 />
               </div>
               <button 
                 onClick={handleReplaceAll}
                 disabled={results.length === 0}
-                className="p-2 bg-[#3c3c3c] hover:bg-blue-600 hover:text-white text-[#858585] rounded transition-all disabled:opacity-30 disabled:hover:bg-[#3c3c3c]"
+                className="p-2 bg-gray-300 dark:bg-[#3c3c3c] hover:bg-blue-600 hover:text-white text-gray-500 dark:text-[#858585] rounded transition-all disabled:opacity-30 disabled:hover:bg-gray-300 dark:disabled:hover:bg-[#3c3c3c]"
                 title="Replace All"
               >
                 <ReplaceAll size={14} />
@@ -194,7 +194,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
           {/* Details / Filtering */}
           <button 
             onClick={() => setIsDetailsOpen(!isDetailsOpen)}
-            className="flex items-center gap-1.5 text-[10px] text-[#858585] hover:text-white transition-colors"
+            className="flex items-center gap-1.5 text-[10px] text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white transition-colors"
           >
             {isDetailsOpen ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
             {isDetailsOpen ? 'HIDE FILTERS' : 'SHOW FILTERS'}
@@ -203,7 +203,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
           {isDetailsOpen && (
             <div className="space-y-2 animate-in slide-in-from-top-1 duration-200">
               <div className="flex items-center gap-2 bg-[#1e1e1e] p-1.5 rounded border border-[#333]">
-                <Filter size={12} className="text-[#858585]" />
+                <Filter size={12} className="text-gray-500 dark:text-[#858585]" />
                 <input
                   value={includePattern}
                   onChange={(e) => setIncludePattern(e.target.value)}
@@ -211,7 +211,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
                   className="bg-transparent border-none outline-none text-[10px] flex-grow font-mono"
                 />
               </div>
-              <div className="flex items-center gap-2 bg-[#1e1e1e] p-1.5 rounded border border-[#333]">
+              <div className="flex items-center gap-2 bg-white dark:bg-[#1e1e1e] p-1.5 rounded border border-gray-200 dark:border-[#333]">
                 <X size={12} className="text-red-500/50" />
                 <input
                   value={excludePattern}
@@ -227,18 +227,18 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
 
       <div className="flex-grow overflow-y-auto custom-scrollbar">
         {groupedResults.length === 0 && query && (
-          <div className="p-8 text-center text-[#858585] text-xs">
+          <div className="p-8 text-center text-gray-500 dark:text-[#858585] text-xs">
             No results found for "{query}"
           </div>
         )}
         
         {groupedResults.map(([fileId, group]) => (
-          <div key={fileId} className="border-b border-[#1a1a1a]">
-            <div className="flex items-center gap-2 px-4 py-2 bg-[#2d2d30]/30 hover:bg-[#2d2d30]/50 cursor-pointer group">
-              <ChevronRight size={14} className="text-[#858585]" />
+          <div key={fileId} className="border-b border-gray-200 dark:border-[#1a1a1a]">
+            <div className="flex items-center gap-2 px-4 py-2 bg-gray-200/30 dark:bg-[#2d2d30]/30 hover:bg-gray-200/50 dark:hover:bg-[#2d2d30]/50 cursor-pointer group">
+              <ChevronRight size={14} className="text-gray-500 dark:text-[#858585]" />
               <FileCode size={14} className="text-blue-400" />
               <span className="text-[11px] font-medium truncate">{group.name}</span>
-              <span className="ml-auto text-[10px] bg-[#3c3c3c] text-[#858585] px-1.5 rounded-full group-hover:text-white">
+              <span className="ml-auto text-[10px] bg-gray-300 dark:bg-[#3c3c3c] text-gray-500 dark:text-[#858585] px-1.5 rounded-full group-hover:text-gray-800 dark:group-hover:text-white">
                 {group.matches.length}
               </span>
             </div>
@@ -247,10 +247,10 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ files, onSelectMatch, onRepla
                 <div 
                   key={i}
                   onClick={() => onSelectMatch(match.fileId, match.line)}
-                  className="flex items-center gap-4 py-1.5 px-8 hover:bg-[#2a2d2e] cursor-pointer text-[11px] font-mono border-l-2 border-transparent hover:border-blue-500"
+                  className="flex items-center gap-4 py-1.5 px-8 hover:bg-gray-200 dark:hover:bg-[#2a2d2e] cursor-pointer text-[11px] font-mono border-l-2 border-transparent hover:border-blue-500"
                 >
-                  <span className="text-[#858585] w-6 text-right shrink-0">{match.line}</span>
-                  <div className="truncate text-[#cccccc]">
+                  <span className="text-gray-500 dark:text-[#858585] w-6 text-right shrink-0">{match.line}</span>
+                  <div className="truncate text-gray-800 dark:text-[#cccccc]">
                     {highlightMatch(match.text, match.index, match.length)}
                   </div>
                 </div>

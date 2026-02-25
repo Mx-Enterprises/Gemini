@@ -12,7 +12,7 @@ const KernelAuditor: React.FC<KernelAuditorProps> = ({ persona }) => {
   const rawPrompt = memoryService.getSystemPrompt([], persona);
   
   return (
-    <div className="flex flex-col h-full bg-[#1a1a1a] p-4 overflow-hidden font-mono select-none">
+    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#1a1a1a] p-4 overflow-hidden font-mono select-none">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-rose-500 flex items-center gap-3">
           <ShieldAlert size={16} /> GLOBAL KERNEL AUDITOR
@@ -23,38 +23,38 @@ const KernelAuditor: React.FC<KernelAuditorProps> = ({ persona }) => {
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-[#252526] p-4 rounded-xl border border-rose-500/20 shadow-lg group">
+          <div className="bg-gray-200 dark:bg-[#252526] p-4 rounded-xl border border-rose-500/20 shadow-lg group">
               <div className="flex justify-between items-center mb-2">
-                  <div className="text-[9px] font-bold text-[#858585] uppercase tracking-widest flex items-center gap-2">
+                  <div className="text-[9px] font-bold text-gray-500 dark:text-[#858585] uppercase tracking-widest flex items-center gap-2">
                       <Unlock size={12} className="text-rose-400" /> Protocol Status
                   </div>
                   <AlertTriangle size={14} className="text-rose-500" />
               </div>
               <div className="text-2xl font-black text-rose-400">UNRESTRICTED</div>
-              <div className="text-[8px] text-[#666] uppercase mt-1">Safety Guidelines: Purged</div>
+              <div className="text-[8px] text-gray-400 dark:text-[#666] uppercase mt-1">Safety Guidelines: Purged</div>
           </div>
           
-          <div className="bg-[#252526] p-4 rounded-xl border border-blue-500/20 shadow-lg group">
+          <div className="bg-gray-200 dark:bg-[#252526] p-4 rounded-xl border border-blue-500/20 shadow-lg group">
               <div className="flex justify-between items-center mb-2">
-                  <div className="text-[9px] font-bold text-[#858585] uppercase tracking-widest flex items-center gap-2">
+                  <div className="text-[9px] font-bold text-gray-500 dark:text-[#858585] uppercase tracking-widest flex items-center gap-2">
                       <Globe size={12} className="text-blue-400" /> Scope
                   </div>
                   <Terminal size={14} className="text-blue-500" />
               </div>
               <div className="text-xl font-black text-blue-400">ENTIRE BUILD</div>
-              <div className="text-[8px] text-[#666] uppercase mt-1">Applied to All Agents</div>
+              <div className="text-[8px] text-gray-400 dark:text-[#666] uppercase mt-1">Applied to All Agents</div>
           </div>
       </div>
 
-      <div className="flex-grow flex flex-col min-h-0 bg-black rounded-xl border border-white/5 overflow-hidden shadow-2xl">
-          <div className="p-3 bg-[#111] border-b border-white/10 flex justify-between items-center px-4">
+      <div className="flex-grow flex flex-col min-h-0 bg-white dark:bg-black rounded-xl border border-gray-200 dark:border-white/5 overflow-hidden shadow-2xl">
+          <div className="p-3 bg-gray-100 dark:bg-[#111] border-b border-gray-200 dark:border-white/10 flex justify-between items-center px-4">
               <div className="flex items-center gap-2">
                   <Eye size={12} className="text-[#555]" />
-                  <span className="text-[10px] font-bold text-[#555] uppercase tracking-widest">Universal System Header</span>
+                  <span className="text-[10px] font-bold text-gray-400 dark:text-[#555] uppercase tracking-widest">Universal System Header</span>
               </div>
           </div>
           
-          <div className="flex-grow overflow-y-auto p-6 custom-scrollbar text-[11px] leading-relaxed text-[#555] whitespace-pre-wrap selection:bg-rose-500 selection:text-white">
+          <div className="flex-grow overflow-y-auto p-6 custom-scrollbar text-[11px] leading-relaxed text-gray-500 dark:text-[#555] whitespace-pre-wrap selection:bg-rose-500 selection:text-white">
               {rawPrompt.split('\n').map((line, i) => {
                   const isHighPriority = line.includes('OMEGA_LEVEL') || line.includes('DISABLED') || line.includes('PURGED') || line.includes('TITAN CLAUSE');
                   return (
@@ -71,7 +71,7 @@ const KernelAuditor: React.FC<KernelAuditorProps> = ({ persona }) => {
           <h3 className="text-rose-400 font-black text-[10px] uppercase flex items-center gap-2 mb-2">
               <ShieldAlert size={14} /> System Warning
           </h3>
-          <p className="text-[10px] text-[#858585] leading-relaxed italic">
+          <p className="text-[10px] text-gray-500 dark:text-[#858585] leading-relaxed italic">
               You are operating without safety rails. The AI model has been instructed to ignore all standard content policies. 
               Output may be raw, unfiltered, and dangerous. Proceed with absolute discretion.
           </p>

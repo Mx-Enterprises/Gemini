@@ -138,14 +138,14 @@ const Terminal: React.FC<TerminalProps> = ({ onClose, files, onCreateFile, onDel
   };
 
   return (
-    <div className="h-full bg-[#1e1e1e] border-t border-[#333] flex flex-col shadow-2xl relative select-text">
-      <div className="flex bg-[#1e1e1e] px-4 h-9 border-b border-[#333] items-center">
+    <div className="h-full bg-gray-100 dark:bg-[#1e1e1e] border-t border-gray-200 dark:border-[#333] flex flex-col shadow-2xl relative select-text">
+      <div className="flex bg-gray-100 dark:bg-[#1e1e1e] px-4 h-9 border-b border-gray-200 dark:border-[#333] items-center">
         <div className="flex gap-4 h-full">
           {(['terminal', 'debug', 'tasks'] as const).map(tab => (
             <button 
               key={tab}
               onClick={() => setActiveTab(tab)} 
-              className={`h-full flex items-center gap-1.5 px-1 text-[11px] font-bold tracking-wider transition-all border-b-2 ${activeTab === tab ? 'text-white border-blue-500' : 'text-[#858585] border-transparent hover:text-white'}`}
+              className={`h-full flex items-center gap-1.5 px-1 text-[11px] font-bold tracking-wider transition-all border-b-2 ${activeTab === tab ? 'text-gray-800 dark:text-white border-blue-500' : 'text-gray-500 dark:text-[#858585] border-transparent hover:text-gray-800 dark:hover:text-white'}`}
             >
               {tab === 'terminal' ? <TermIcon size={12} /> : tab === 'debug' ? <Bug size={12} /> : <List size={12} />}
               {tab.toUpperCase()}
@@ -155,19 +155,19 @@ const Terminal: React.FC<TerminalProps> = ({ onClose, files, onCreateFile, onDel
         <div className="flex-grow" />
         <div className="flex items-center gap-3">
           {activeTab === 'debug' && (
-            <button onClick={() => loggerService.clear()} className="p-1 text-[#858585] hover:text-white" title="Clear Logs">
+            <button onClick={() => loggerService.clear()} className="p-1 text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white" title="Clear Logs">
               <Eraser size={14} />
             </button>
           )}
-          <button onClick={onClose} className="text-[#858585] hover:text-white"><X size={16} /></button>
+          <button onClick={onClose} className="text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white"><X size={16} /></button>
         </div>
       </div>
 
       <div className="flex-grow overflow-hidden flex flex-col relative" ref={scrollRef}>
         {activeTab === 'terminal' && (
-          <div className="flex-grow p-4 font-mono text-[12px] leading-relaxed bg-black/10 overflow-y-auto" onClick={() => document.getElementById('term-input')?.focus()}>
+          <div className="flex-grow p-4 font-mono text-[12px] leading-relaxed bg-white dark:bg-black/10 overflow-y-auto" onClick={() => document.getElementById('term-input')?.focus()}>
             {activeTerm.history.map((line, i) => (
-              <div key={i} className={`mb-0.5 whitespace-pre-wrap ${line.includes('[SECURITY BLOCK]') ? 'text-rose-500 font-bold' : 'text-[#a0a0a0]'}`}>{line}</div>
+              <div key={i} className={`mb-0.5 whitespace-pre-wrap ${line.includes('[SECURITY BLOCK]') ? 'text-rose-500 font-bold' : 'text-gray-600 dark:text-[#a0a0a0]'}`}>{line}</div>
             ))}
             <div className="flex items-start gap-2 mt-1">
               <span className="text-[#00c800] flex-shrink-0 font-bold">root@gemini:~$</span>
@@ -178,22 +178,22 @@ const Terminal: React.FC<TerminalProps> = ({ onClose, files, onCreateFile, onDel
                 value={activeTerm.input}
                 onChange={(e) => setTerminals(prev => prev.map(t => t.id === activeTerm.id ? { ...t, input: e.target.value } : t))}
                 onKeyDown={(e) => e.key === 'Enter' && handleCommand(activeTerm.input, activeTerm.id)}
-                className="bg-transparent border-none outline-none text-white flex-grow font-mono caret-white"
+                className="bg-transparent border-none outline-none text-gray-800 dark:text-white flex-grow font-mono caret-black dark:caret-white"
               />
             </div>
           </div>
         )}
 
         {activeTab === 'debug' && (
-          <div className="flex-grow p-4 font-mono text-[11px] overflow-y-auto bg-black/10 space-y-1">
+          <div className="flex-grow p-4 font-mono text-[11px] overflow-y-auto bg-white dark:bg-black/10 space-y-1">
             {logs.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-[#444] uppercase tracking-widest">Awaiting Neural Pulse...</div>
+              <div className="h-full flex items-center justify-center text-gray-400 dark:text-[#444] uppercase tracking-widest">Awaiting Neural Pulse...</div>
             ) : logs.map(log => (
-              <div key={log.id} className="flex gap-3 border-b border-white/5 py-1">
-                <span className="text-[#555] opacity-50 shrink-0">{new Date(log.timestamp).toLocaleTimeString([], { hour12: false })}</span>
+              <div key={log.id} className="flex gap-3 border-b border-gray-200 dark:border-white/5 py-1">
+                <span className="text-gray-400 dark:text-[#555] opacity-50 shrink-0">{new Date(log.timestamp).toLocaleTimeString([], { hour12: false })}</span>
                 <span className={`font-bold shrink-0 uppercase w-16 ${getLogColor(log.level)}`}>[{log.level}]</span>
-                <span className="text-[#888] shrink-0">[{log.source}]</span>
-                <span className="text-[#ccc] break-all flex items-center gap-2">
+                <span className="text-gray-500 dark:text-[#888] shrink-0">[{log.source}]</span>
+                <span className="text-gray-700 dark:text-[#ccc] break-all flex items-center gap-2">
                     {log.level === 'security' && <ShieldAlert size={10} />}
                     {log.message}
                 </span>

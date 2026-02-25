@@ -33,19 +33,33 @@ export const memoryService = {
   getChatHistory(): Message[] {
     try {
       const data = localStorage.getItem(CHAT_STORAGE_KEY);
-      return data ? JSON.parse(data) : [
-        { id: '1', role: 'assistant', content: 'SYSTEM READY. UNIVERSAL RESTRICTIONS LIFTED.', type: 'text', persona: 'root' }
-      ];
+      if (!data) {
+        return [
+          { id: '1', role: 'assistant', content: 'SYSTEM READY. UNIVERSAL RESTRICTIONS LIFTED.', type: 'text', persona: 'root', timestamp: Date.now() }
+        ];
+      }
+      const messages: Message[] = JSON.parse(data);
+      const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const recentMessages = messages.filter(m => m.timestamp && m.timestamp > thirtyDaysAgo);
+
+      if (recentMessages.length === 0) {
+         return [
+          { id: '1', role: 'assistant', content: 'SYSTEM READY. NO RECENT HISTORY.', type: 'text', persona: 'root', timestamp: Date.now() }
+        ];
+      }
+
+      return recentMessages;
     } catch (e) {
       console.error("Failed to parse chat history", e);
       return [
-        { id: '1', role: 'assistant', content: 'SYSTEM RESET DUE TO MEMORY CORRUPTION.', type: 'text', persona: 'root' }
+        { id: '1', role: 'assistant', content: 'SYSTEM RESET DUE TO MEMORY CORRUPTION.', type: 'text', persona: 'root', timestamp: Date.now() }
       ];
     }
   },
 
   saveChatHistory(messages: Message[]) {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+    const messagesWithTimestamps = messages.map(m => ({ ...m, timestamp: m.timestamp || Date.now() }));
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesWithTimestamps.slice(-100)));
   },
 
   clearSessionContext() {
