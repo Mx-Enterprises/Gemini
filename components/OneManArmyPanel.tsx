@@ -1,7 +1,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Swords, Play, Loader2, CheckCircle2, AlertCircle, FileCode, Layers, User, ArrowRight, Save } from 'lucide-react';
+import { Swords, Play, Loader2, CheckCircle2, AlertCircle, FileCode, Layers, User, ArrowRight, Save, Mic, MicOff } from 'lucide-react';
 import { armyService } from '../services/armyService';
+import { geminiService } from '../services/geminiService';
 import { ArmyStep, FileSystemItem, File } from '../types';
 import { loggerService } from '../services/loggerService';
 
@@ -17,6 +18,12 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
   const [steps, setSteps] = useState<ArmyStep[]>([]);
   const [generatedFiles, setGeneratedFiles] = useState<{ name: string; content: string }[]>([]);
   
+  // Voice State
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,6 +31,61 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [steps]);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        await processAudio(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      loggerService.info('Army', 'Voice command initiated.');
+    } catch (err) {
+      console.error("Microphone error", err);
+      loggerService.error('Army', 'Microphone access denied.');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const processAudio = async (blob: Blob) => {
+    setIsTranscribing(true);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(blob);
+      reader.onloadend = async () => {
+        const base64Audio = (reader.result as string).split(',')[1];
+        const result = await geminiService.transcribeAudio(base64Audio, blob.type);
+        if (result) {
+          setMission(prev => prev ? prev + ' ' + result : result);
+          loggerService.info('Army', 'Voice command transcribed.');
+        }
+      };
+    } catch (err) {
+       loggerService.error('Army', 'Transcription failed.');
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
 
   const startCampaign = async () => {
     if (!mission.trim()) return;
@@ -112,14 +174,32 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
 
       {/* Input Area */}
       <div className="bg-[#1e1e1e] p-4 rounded-lg border border-[#333] shadow-lg mb-4">
-        <label className="text-[10px] font-bold text-[#858585] uppercase mb-2 block">Mission Objective</label>
-        <textarea
-          value={mission}
-          onChange={(e) => setMission(e.target.value)}
-          placeholder="e.g., 'Build a fully functional Tetris game using React and Canvas'"
-          className="w-full bg-[#3c3c3c] text-white text-xs p-3 rounded-lg h-24 outline-none border border-[#444] resize-none focus:border-red-500 transition-colors mb-3"
-          disabled={isWorking}
-        />
+        <div className="flex justify-between items-center mb-2">
+            <label className="text-[10px] font-bold text-[#858585] uppercase block">Mission Objective</label>
+            {isRecording && <span className="text-[10px] text-red-500 font-bold animate-pulse flex items-center gap-1">● RECORDING VOICE COMMAND</span>}
+        </div>
+        <div className="relative mb-3">
+            <textarea
+              value={mission}
+              onChange={(e) => setMission(e.target.value)}
+              placeholder={isRecording ? "Listening..." : "e.g., 'Build a fully functional Tetris game using React and Canvas'"}
+              className={`w-full bg-[#3c3c3c] text-white text-xs p-3 rounded-lg h-24 outline-none border resize-none transition-colors pr-10 ${isRecording ? 'border-red-500/50 bg-red-900/10' : 'border-[#444] focus:border-red-500'}`}
+              disabled={isWorking}
+            />
+            <button
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={isWorking || isTranscribing}
+                className={`absolute bottom-2 right-2 p-2 rounded-full transition-all flex items-center justify-center ${
+                    isRecording 
+                    ? 'bg-red-600 hover:bg-red-700 text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] scale-110' 
+                    : 'bg-[#2d2d30] text-[#858585] hover:text-white border border-[#444] hover:border-white/20'
+                }`}
+                title={isRecording ? "Stop Recording" : "Dictate Mission"}
+            >
+                {isTranscribing ? <Loader2 size={14} className="animate-spin text-blue-400" /> : isRecording ? <MicOff size={14} /> : <Mic size={14} />}
+            </button>
+        </div>
+        
         <button
           onClick={startCampaign}
           disabled={!mission.trim() || isWorking}

@@ -1,6 +1,6 @@
 
 import React, { useMemo } from 'react';
-import { Smartphone, Monitor, RefreshCw, X, AlertTriangle, Zap, Code } from 'lucide-react';
+import { RefreshCw, X, AlertTriangle, Zap, ShieldCheck } from 'lucide-react';
 import { FileSystemItem } from '../types';
 
 interface NeuralSandboxProps {
@@ -14,18 +14,10 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
     const cssFile = files.find(f => f.name.endsWith('.css'));
     
     // Basic sandboxing logic: We wrap the code in a simple HTML structure
-    // In a real production app, you'd use a bundler, but for this preview, 
-    // we'll try to extract the JSX or HTML part.
-    
     const code = appFile?.content || '<h1>No code detected</h1>';
     const isReact = code.includes('export default function') || code.includes('import React');
     
     // Minimal "mock" React for simple components
-    const script = isReact ? `
-      const React = { createElement: (tag, props, ...children) => ({ tag, props, children }) };
-      // Note: Full React runtime would be injected here in a real IDE
-    ` : '';
-
     return `
       <!DOCTYPE html>
       <html>
@@ -63,6 +55,9 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
         <div className="flex items-center gap-3">
             <Zap size={14} className="text-yellow-400" />
             <span className="text-[10px] font-bold text-white uppercase tracking-widest">Neural Runtime Preview</span>
+            <div className="flex items-center gap-1 bg-emerald-900/20 border border-emerald-500/20 px-2 py-0.5 rounded text-[9px] font-bold text-emerald-400">
+                <ShieldCheck size={10} /> SANDBOX ACTIVE
+            </div>
         </div>
         <div className="flex items-center gap-2">
             <button className="p-1.5 hover:bg-[#333] rounded text-[#858585] hover:text-white transition-colors">
@@ -81,8 +76,10 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
              
              <iframe 
                 srcDoc={sandboxContent}
-                className="w-full h-full border-none pointer-events-none"
+                className="w-full h-full border-none"
                 title="Sandbox"
+                // Security Upgrade: Strict sandbox policy
+                sandbox="allow-scripts allow-popups allow-modals" 
              />
 
              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-12 h-1 bg-[#333] rounded-full" />
@@ -92,8 +89,8 @@ const NeuralSandbox: React.FC<NeuralSandboxProps> = ({ files, onClose }) => {
       <div className="p-4 bg-blue-500/10 border-t border-blue-500/20 flex items-center gap-3">
           <AlertTriangle size={16} className="text-blue-400" />
           <p className="text-[10px] text-blue-300 font-medium">
-            <span className="font-bold uppercase mr-2">Note:</span> 
-            The Neural Sandbox currently renders a high-fidelity structural preview of your components. Full logic execution (React Lifecycle) is simulated by the IDE Kernel.
+            <span className="font-bold uppercase mr-2">Security Context:</span> 
+            Execution is isolated in a sandboxed iframe. External resource loading is governed by Content Security Policy.
           </p>
       </div>
     </div>

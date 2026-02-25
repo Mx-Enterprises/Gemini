@@ -1,9 +1,15 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, Loader2, Mic, MicOff, X, FileCode, TestTube } from 'lucide-react';
+import { Sparkles, Loader2, Mic, MicOff, X, FileCode, TestTube, AlertTriangle, Zap, Wand2 } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
 import { collaborationService } from '../services/collaborationService';
 import { RemoteCursor } from '../types';
+
+interface EditorError {
+  line: number;
+  message: string;
+  severity: 'error' | 'warning' | 'info';
+}
 
 interface EditorProps {
   content: string;
@@ -16,6 +22,12 @@ interface EditorProps {
 const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, remoteCursors }) => {
   const [isRefactoring, setIsRefactoring] = useState(false);
   const [isGeneratingTests, setIsGeneratingTests] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [isDetectingErrors, setIsDetectingErrors] = useState(false);
+  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+  const [errors, setErrors] = useState<EditorError[]>([]);
+  const [showPromptInput, setShowPromptInput] = useState(false);
+  const [promptValue, setPromptValue] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -42,6 +54,65 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       console.error("Refactor failed", err);
     } finally {
       setIsRefactoring(false);
+    }
+  };
+
+  const handleCompleteCode = async () => {
+    if (!textareaRef.current) return;
+    const { selectionStart, value } = textareaRef.current;
+    const codeBefore = value.substring(0, selectionStart);
+    const codeAfter = value.substring(selectionStart);
+
+    setIsCompleting(true);
+    try {
+      const completion = await geminiService.completeCode(codeBefore, codeAfter, fileName);
+      if (completion) {
+        insertCodeAtCursor(completion);
+      }
+    } catch (err) {
+      console.error("Completion failed", err);
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
+  const handleDetectErrors = async () => {
+    setIsDetectingErrors(true);
+    try {
+      const detectedErrors = await geminiService.detectErrors(content, fileName);
+      setErrors(detectedErrors);
+    } catch (err) {
+      console.error("Error detection failed", err);
+    } finally {
+      setIsDetectingErrors(false);
+    }
+  };
+
+  const handleGenerateCode = async () => {
+    if (!promptValue.trim()) return;
+    setIsGeneratingCode(true);
+    try {
+      const generated = await geminiService.generateCodeFromPrompt(promptValue, content, fileName);
+      if (generated) {
+        insertCodeAtCursor(generated);
+        setShowPromptInput(false);
+        setPromptValue('');
+      }
+    } catch (err) {
+      console.error("Code generation failed", err);
+    } finally {
+      setIsGeneratingCode(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey && e.key === ' ') {
+      e.preventDefault();
+      handleCompleteCode();
+    }
+    if (e.ctrlKey && e.key === 'g') {
+      e.preventDefault();
+      setShowPromptInput(true);
     }
   };
 
@@ -188,9 +259,23 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
       
       <div className="flex-grow flex relative font-mono text-[13px] leading-relaxed p-0 overflow-hidden">
         <div className="w-12 bg-[#1e1e1e] text-[#858585] text-right pr-4 pt-4 select-none opacity-40 flex-shrink-0 border-r border-[#2b2b2b]">
-          {content.split('\n').map((_, i) => (
-            <div key={i} className="h-6">{i + 1}</div>
-          ))}
+          {content.split('\n').map((_, i) => {
+            const lineError = errors.find(e => e.line === i + 1);
+            return (
+              <div key={i} className="h-6 relative group/line">
+                {i + 1}
+                {lineError && (
+                  <div 
+                    className={`absolute right-1 top-1.5 w-2 h-2 rounded-full ${
+                      lineError.severity === 'error' ? 'bg-red-500' : 
+                      lineError.severity === 'warning' ? 'bg-yellow-500' : 'bg-blue-500'
+                    }`}
+                    title={lineError.message}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
         
         <div className="relative flex-grow h-full pt-4 pl-2">
@@ -200,10 +285,41 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             onChange={(e) => onChange(e.target.value)}
             onSelect={handleSelectionChange}
             onKeyUp={handleSelectionChange}
+            onKeyDown={handleKeyDown}
             className="w-full bg-transparent outline-none resize-none text-[#d4d4d4] spellcheck-false h-full overflow-auto custom-scrollbar leading-6 px-2"
             spellCheck={false}
             autoFocus
           />
+
+          {showPromptInput && (
+            <div className="absolute top-4 left-4 right-4 z-50 bg-[#252526] border border-blue-500 rounded shadow-2xl p-3 animate-in fade-in slide-in-from-top-2">
+              <div className="flex items-center gap-2 mb-2">
+                <Wand2 size={14} className="text-purple-400" />
+                <span className="text-[11px] font-bold text-white uppercase tracking-wider">Neural Code Generator</span>
+                <button onClick={() => setShowPromptInput(false)} className="ml-auto text-[#858585] hover:text-white">
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input 
+                  autoFocus
+                  value={promptValue}
+                  onChange={(e) => setPromptValue(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleGenerateCode()}
+                  placeholder="Describe the code you want to generate..."
+                  className="flex-grow bg-[#3c3c3c] text-white text-xs px-3 py-2 rounded outline-none border border-[#444] focus:border-blue-500"
+                />
+                <button 
+                  onClick={handleGenerateCode}
+                  disabled={isGeneratingCode || !promptValue.trim()}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-xs font-bold disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isGeneratingCode ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  GENERATE
+                </button>
+              </div>
+            </div>
+          )}
 
           {remoteCursors.map(cursor => (
             <div 

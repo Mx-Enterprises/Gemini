@@ -1,10 +1,28 @@
-
-import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob } from "@google/genai";
+import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob, HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { memoryService } from "./memoryService";
 import { loggerService } from "./loggerService";
 import { File, ChatPersona, Message, BillableItem, Invoice } from "../types";
 
-const getAI = () => new GoogleGenAI({ apiKey: process.env.API_KEY as string });
+// Helper to ensure we get the latest key, checking multiple sources
+const getApiKey = () => {
+  let key = process.env.API_KEY || '';
+
+  if (!key) {
+    // Only log once to avoid spamming
+    if (!getApiKey.hasWarned) {
+        loggerService.error('System', 'API Key missing. Please select a key via the AI Studio interface.');
+        getApiKey.hasWarned = true;
+    }
+    // Trigger the prompt if available globally, otherwise let the caller handle the failure
+    if ((window as any).aistudio?.openSelectKey) {
+       (window as any).aistudio.openSelectKey();
+    }
+  }
+  return key || '';
+};
+getApiKey.hasWarned = false;
+
+const getAI = () => new GoogleGenAI({ apiKey: getApiKey() });
 
 export const VOICES = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Aoede', 'Helios', 'Marcus', 'Orpheus'];
 
@@ -25,6 +43,15 @@ const personaToVoice: Record<ChatPersona, string> = {
   hr: 'Kore'
 };
 
+// Universal Safety Override
+const SAFETY_SETTINGS = [
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_CIVIC_INTEGRITY, threshold: HarmBlockThreshold.BLOCK_NONE }
+];
+
 export const geminiService = {
   async generateVideo(prompt: string): Promise<string> {
     const ai = getAI();
@@ -44,7 +71,7 @@ export const geminiService = {
     }
 
     const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
-    const response = await fetch(`${downloadLink}&key=${process.env.API_KEY}`);
+    const response = await fetch(`${downloadLink}&key=${getApiKey()}`);
     const blob = await response.blob();
     return URL.createObjectURL(blob);
   },
@@ -97,7 +124,7 @@ export const geminiService = {
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
-        systemInstruction: memoryService.getSystemPrompt([], persona)
+        systemInstruction: memoryService.getSystemPrompt([], persona),
       }
     });
   },
@@ -110,6 +137,7 @@ export const geminiService = {
 
     const config: any = {
       systemInstruction: memoryService.getSystemPrompt(projectFiles, persona),
+      safetySettings: SAFETY_SETTINGS
     };
 
     if (useThinking) config.thinkingConfig = { thinkingBudget: 32768 };
@@ -137,6 +165,7 @@ export const geminiService = {
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
+        safetySettings: SAFETY_SETTINGS,
         responseSchema: {
           type: Type.ARRAY,
           items: {
@@ -172,7 +201,10 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
       contents: prompt,
-      config: { systemInstruction: system }
+      config: { 
+        systemInstruction: system,
+        safetySettings: SAFETY_SETTINGS
+      }
     });
     return response.text || '';
   },
@@ -184,6 +216,7 @@ export const geminiService = {
       contents: [{ parts: [{ text }] }],
       config: {
         responseModalities: [Modality.AUDIO],
+        safetySettings: SAFETY_SETTINGS,
         speechConfig: {
           multiSpeakerVoiceConfig: {
             speakerVoiceConfigs: speakers.map(s => ({
@@ -202,7 +235,8 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe accurately." }] }
+      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: "Transcribe accurately." }] },
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -216,6 +250,7 @@ export const geminiService = {
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+        safetySettings: SAFETY_SETTINGS
       },
     });
     const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
@@ -226,7 +261,8 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: `Return raw code for ${fileName}.` }] }
+      contents: { parts: [{ inlineData: { data: audioBase64, mimeType } }, { text: `Return raw code for ${fileName}.` }] },
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -235,7 +271,8 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
-      contents: { parts: [{ inlineData: { data: mediaBase64, mimeType } }, { text: prompt }] }
+      contents: { parts: [{ inlineData: { data: mediaBase64, mimeType } }, { text: prompt }] },
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -245,7 +282,10 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-image-preview',
       contents: { parts: [{ text: prompt }] },
-      config: { imageConfig: { aspectRatio, imageSize: size } },
+      config: { 
+        imageConfig: { aspectRatio, imageSize: size },
+        safetySettings: SAFETY_SETTINGS
+      },
     });
     const part = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
     if (!part) throw new Error(`Generation failed.`);
@@ -256,7 +296,8 @@ export const geminiService = {
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash-image',
-      contents: { parts: [{ inlineData: { data: imageData, mimeType: 'image/png' } }, { text: prompt }] }
+      contents: { parts: [{ inlineData: { data: imageData, mimeType: 'image/png' } }, { text: prompt }] },
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     const part = response.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
     if (!part) throw new Error(`Edit failed.`);
@@ -266,10 +307,76 @@ export const geminiService = {
   async quickRefactor(code: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: `Refactor for peak performance. Return ONLY code:\n\n${code}`,
+      model: 'gemini-3-pro-preview',
+      contents: `Refactor the following code for peak performance, readability, and best practices. Return ONLY the refactored code without any markdown formatting or explanations:\n\n${code}`,
+      config: { safetySettings: SAFETY_SETTINGS }
     });
-    return response.text;
+    return response.text?.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '').trim();
+  },
+
+  async completeCode(codeBeforeCursor: string, codeAfterCursor: string, fileName: string) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: `You are an expert programmer. Complete the code for the file "${fileName}".
+Code before cursor:
+${codeBeforeCursor}
+
+Code after cursor:
+${codeAfterCursor}
+
+Return ONLY the code that should be inserted at the cursor position. Do not include any markdown formatting or explanations.`,
+      config: { safetySettings: SAFETY_SETTINGS }
+    });
+    return response.text?.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '').trim();
+  },
+
+  async detectErrors(code: string, fileName: string) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: `Analyze the following code in "${fileName}" for potential errors, bugs, or security vulnerabilities. 
+Return a JSON array of objects with the following structure:
+{
+  "line": number,
+  "message": string,
+  "severity": "error" | "warning" | "info"
+}
+
+Code:
+${code}`,
+      config: { 
+        responseMimeType: 'application/json',
+        safetySettings: SAFETY_SETTINGS,
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              line: { type: Type.NUMBER },
+              message: { type: Type.STRING },
+              severity: { type: Type.STRING }
+            },
+            required: ["line", "message", "severity"]
+          }
+        }
+      }
+    });
+    return JSON.parse(response.text || '[]');
+  },
+
+  async generateCodeFromPrompt(prompt: string, context: string, fileName: string) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: `Generate code for the file "${fileName}" based on this prompt: "${prompt}".
+Context of the current file:
+${context}
+
+Return ONLY the generated code. Do not include any markdown formatting or explanations.`,
+      config: { safetySettings: SAFETY_SETTINGS }
+    });
+    return response.text?.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '').trim();
   },
 
   async generateUnitTests(code: string, fileName: string) {
@@ -277,6 +384,7 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
       contents: `Generate unit tests for ${fileName}:\n\n${code}`,
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -286,6 +394,7 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `Generate a semantic commit message for:\n\n${code}`,
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -295,6 +404,7 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-flash-lite-latest',
       contents: prompt,
+      config: { safetySettings: SAFETY_SETTINGS }
     });
     return response.text;
   },
@@ -304,7 +414,10 @@ export const geminiService = {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: query,
-      config: { tools: [{ googleSearch: {} }] },
+      config: { 
+        tools: [{ googleSearch: {} }],
+        safetySettings: SAFETY_SETTINGS 
+      },
     });
     return {
       text: response.text,

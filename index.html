@@ -4,7 +4,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://esm.sh; style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://esm.sh https://generativelanguage.googleapis.com; media-src 'self' blob: data:;">
   <title>Gemini Studio Code</title>
+  <script>
+    // Essential polyfill for Node.js globals in browser
+    if (typeof global === 'undefined') {
+      window.global = window;
+    }
+    if (typeof process === 'undefined') {
+      window.process = { env: {} };
+    } else {
+      window.process = window.process || {};
+      window.process.env = window.process.env || {};
+    }
+    // Ensure NODE_ENV exists
+    if (!window.process.env.NODE_ENV) {
+      window.process.env.NODE_ENV = 'development';
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,12 +37,21 @@
       --vscode-text: #cccccc;
     }
 
-    body {
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       font-family: 'Inter', sans-serif;
       background-color: var(--vscode-bg);
       color: var(--vscode-text);
-      overflow: hidden;
       -webkit-font-smoothing: antialiased;
+    }
+    
+    #root {
+      width: 100%;
+      height: 100%;
     }
     
     .font-mono {
@@ -82,13 +108,17 @@
     "react-markdown": "https://esm.sh/react-markdown@^9.0.0",
     "remark-gfm": "https://esm.sh/remark-gfm@^4.0.0",
     "jszip": "https://esm.sh/jszip@^3.10.1",
-    "@/": "./"
+    "@/": "./",
+    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.4",
+    "vite": "https://esm.sh/vite@^7.3.1"
   }
 }
 </script>
+<link rel="stylesheet" href="/index.css">
 </head>
 <body>
   <div id="root"></div>
   <script type="module" src="index.tsx"></script>
+<script type="module" src="/index.tsx"></script>
 </body>
 </html>

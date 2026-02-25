@@ -1,22 +1,26 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Terminal as TermIcon, Bug, List, RefreshCw, CheckCircle2, AlertCircle, X, Maximize2, Plus, Columns, Trash2, ChevronDown, Eraser } from 'lucide-react';
+import { Terminal as TermIcon, Bug, List, X, Eraser, ShieldAlert } from 'lucide-react';
 import { loggerService } from '../services/loggerService';
-import { TerminalTask, TerminalInstance, Log } from '../types';
+import { TerminalTask, TerminalInstance, Log, FileSystemItem } from '../types';
 
-const Terminal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+interface TerminalProps {
+  onClose: () => void;
+  files: FileSystemItem[];
+  onCreateFile: (name: string, content: string) => void;
+  onDeleteItem: (id: string) => void;
+  onCreateFolder: (name: string) => void;
+}
+
+const Terminal: React.FC<TerminalProps> = ({ onClose, files, onCreateFile, onDeleteItem, onCreateFolder }) => {
   const [activeTab, setActiveTab] = useState<'terminal' | 'debug' | 'tasks'>('terminal');
   const [logs, setLogs] = useState<Log[]>([]);
   const [terminals, setTerminals] = useState<TerminalInstance[]>([
-    { id: 'term-1', name: 'node', history: ['Welcome to Gemini Studio Kernel v3.1.0'], input: '' }
+    { id: 'term-1', name: 'root', history: ['Welcome to Gemini Studio Kernel v3.1.0', 'Type "help" for commands.'], input: '' }
   ]);
   const [activeTerminalIdx, setActiveTerminalIdx] = useState(0);
-  const [tasks, setTasks] = useState<TerminalTask[]>([
-    { id: '1', name: 'Neural Build', command: 'npm run build:neural', status: 'idle' }
-  ]);
-
-  const scrollRef = useRef<HTMLDivElement>(null);
   const activeTerm = terminals[activeTerminalIdx];
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setLogs(loggerService.getLogs());
@@ -26,21 +30,101 @@ const Terminal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [terminals, tasks, logs, activeTab]);
+  }, [terminals, logs, activeTab]);
 
-  const runCommand = (cmd: string, termId: string) => {
-    const cleanCmd = cmd.trim().toLowerCase();
-    setTerminals(prev => prev.map(t => {
-      if (t.id !== termId) return t;
-      const newHistory = [...t.history, `gemini-studio@pro:~$ ${cmd}`];
-      
-      if (cleanCmd === 'ls') newHistory.push('main.tsx  utils.ts  types.ts');
-      else if (cleanCmd === 'help') newHistory.push('Commands: ls, help, clear, date, version');
-      else if (cleanCmd === 'clear') return { ...t, history: [], input: '' };
-      else if (cleanCmd) newHistory.push(`Command not found: ${cmd}`);
+  const handleCommand = (cmdStr: string, termId: string) => {
+    const raw = cmdStr.trim();
+    const parts = raw.split(' ');
+    const cmd = parts[0].toLowerCase();
+    const args = parts.slice(1);
 
-      return { ...t, history: newHistory, input: '' };
-    }));
+    const updateHistory = (lines: string[]) => {
+      setTerminals(prev => prev.map(t => t.id === termId ? { 
+        ...t, 
+        history: [...t.history, `root@gemini:~$ ${raw}`, ...lines], 
+        input: '' 
+      } : t));
+    };
+
+    // Firewall for unsafe commands
+    if (['sudo', 'chmod', 'chown', 'wget', 'curl'].includes(cmd)) {
+        updateHistory([
+            `[SECURITY BLOCK] Command "${cmd}" flagged by Neural Firewall.`,
+            `Reason: Unauthorized escalation privilege or external network request.`
+        ]);
+        loggerService.security('Terminal', `Blocked dangerous command: ${cmd}`);
+        return;
+    }
+
+    switch (cmd) {
+        case 'help':
+            updateHistory([
+                'Available Commands:',
+                '  ls           List files in current directory',
+                '  cat [file]   Read file content',
+                '  touch [name] Create a new file',
+                '  mkdir [name] Create a new folder',
+                '  rm [name]    Delete a file/folder',
+                '  clear        Clear terminal history',
+                '  whoami       Display active user',
+                '  date         Display system time'
+            ]);
+            break;
+        case 'clear':
+            setTerminals(prev => prev.map(t => t.id === termId ? { ...t, history: [], input: '' } : t));
+            break;
+        case 'ls':
+            // Simple flat list for this virtual FS simulation
+            const fileList = files.map(f => `${f.type === 'folder' ? '\x1b[34m' + f.name + '/' : f.name}`).join('  ');
+            updateHistory([fileList || '(empty)']);
+            break;
+        case 'whoami':
+            updateHistory(['root (omega-level access)']);
+            break;
+        case 'date':
+            updateHistory([new Date().toString()]);
+            break;
+        case 'touch':
+            if (!args[0]) updateHistory(['Usage: touch [filename]']);
+            else {
+                onCreateFile(args[0], '');
+                updateHistory([`Created file: ${args[0]}`]);
+            }
+            break;
+        case 'mkdir':
+            if (!args[0]) updateHistory(['Usage: mkdir [foldername]']);
+            else {
+                onCreateFolder(args[0]);
+                updateHistory([`Created directory: ${args[0]}`]);
+            }
+            break;
+        case 'rm':
+            if (!args[0]) updateHistory(['Usage: rm [name]']);
+            else {
+                const target = files.find(f => f.name === args[0]);
+                if (target) {
+                    onDeleteItem(target.id);
+                    updateHistory([`Deleted: ${args[0]}`]);
+                } else {
+                    updateHistory([`rm: cannot remove '${args[0]}': No such file or directory`]);
+                }
+            }
+            break;
+        case 'cat':
+             if (!args[0]) updateHistory(['Usage: cat [filename]']);
+             else {
+                 const target = files.find(f => f.name === args[0] && f.type === 'file');
+                 if (target) {
+                     updateHistory([target.content || '']);
+                 } else {
+                     updateHistory([`cat: ${args[0]}: No such file`]);
+                 }
+             }
+             break;
+        default:
+            if (raw) updateHistory([`bash: ${cmd}: command not found`]);
+            else updateHistory([]);
+    }
   };
 
   const getLogColor = (level: Log['level']) => {
@@ -48,6 +132,7 @@ const Terminal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       case 'error': return 'text-red-400';
       case 'warn': return 'text-yellow-400';
       case 'trace': return 'text-purple-400';
+      case 'security': return 'text-rose-500 font-bold';
       default: return 'text-blue-400';
     }
   };
@@ -80,18 +165,20 @@ const Terminal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="flex-grow overflow-hidden flex flex-col relative" ref={scrollRef}>
         {activeTab === 'terminal' && (
-          <div className="flex-grow p-4 font-mono text-[12px] leading-relaxed bg-black/10 overflow-y-auto">
+          <div className="flex-grow p-4 font-mono text-[12px] leading-relaxed bg-black/10 overflow-y-auto" onClick={() => document.getElementById('term-input')?.focus()}>
             {activeTerm.history.map((line, i) => (
-              <div key={i} className="text-[#858585] mb-0.5">{line}</div>
+              <div key={i} className={`mb-0.5 whitespace-pre-wrap ${line.includes('[SECURITY BLOCK]') ? 'text-rose-500 font-bold' : 'text-[#a0a0a0]'}`}>{line}</div>
             ))}
             <div className="flex items-start gap-2 mt-1">
-              <span className="text-[#00c800] flex-shrink-0">gemini-studio@pro:~$</span>
+              <span className="text-[#00c800] flex-shrink-0 font-bold">root@gemini:~$</span>
               <input
+                id="term-input"
                 autoFocus
+                autoComplete="off"
                 value={activeTerm.input}
                 onChange={(e) => setTerminals(prev => prev.map(t => t.id === activeTerm.id ? { ...t, input: e.target.value } : t))}
-                onKeyDown={(e) => e.key === 'Enter' && runCommand(activeTerm.input, activeTerm.id)}
-                className="bg-transparent border-none outline-none text-white flex-grow font-mono"
+                onKeyDown={(e) => e.key === 'Enter' && handleCommand(activeTerm.input, activeTerm.id)}
+                className="bg-transparent border-none outline-none text-white flex-grow font-mono caret-white"
               />
             </div>
           </div>
@@ -106,7 +193,10 @@ const Terminal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <span className="text-[#555] opacity-50 shrink-0">{new Date(log.timestamp).toLocaleTimeString([], { hour12: false })}</span>
                 <span className={`font-bold shrink-0 uppercase w-16 ${getLogColor(log.level)}`}>[{log.level}]</span>
                 <span className="text-[#888] shrink-0">[{log.source}]</span>
-                <span className="text-[#ccc] break-all">{log.message}</span>
+                <span className="text-[#ccc] break-all flex items-center gap-2">
+                    {log.level === 'security' && <ShieldAlert size={10} />}
+                    {log.message}
+                </span>
               </div>
             ))}
           </div>

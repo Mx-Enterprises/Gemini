@@ -1,5 +1,5 @@
 {
-  "name": "Gemini Studio Code",
+  "name": "Master Chief AI",
   "description": "A VS Code-inspired AI development environment featuring Gemini 3 Pro for coding assistance, Search Grounding for real-time data, and Nano Banana for AI image editing.",
   "requestFramePermissions": [
     "microphone",

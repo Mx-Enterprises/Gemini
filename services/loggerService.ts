@@ -22,10 +22,10 @@ export const loggerService = {
   warn(source: string, message: string) { this.log('warn', source, message); },
   error(source: string, message: string) { this.log('error', source, message); },
   trace(source: string, message: string) { this.log('trace', source, message); },
+  security(source: string, message: string) { this.log('security', source, message); },
 
   getLogs() { return logs; },
 
-  // Fixed subscribe method to return void instead of boolean for React cleanup
   subscribe(callback: (logs: Log[]) => void) {
     listeners.add(callback);
     return () => {

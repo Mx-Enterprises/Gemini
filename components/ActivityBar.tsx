@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert } from 'lucide-react';
+import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert, Skull, Globe } from 'lucide-react';
 import { SidebarTab } from '../types';
 
 interface ActivityBarProps {
@@ -12,6 +12,7 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
   const items: { id: SidebarTab; icon: React.ReactNode; label: string }[] = [
     { id: 'explorer', icon: <Files size={22} />, label: 'Explorer' },
     { id: 'search', icon: <Search size={22} />, label: 'Search' },
+    { id: 'web', icon: <Globe size={22} />, label: 'Web Intelligence' },
     { id: 'git', icon: <GitBranch size={22} />, label: 'Source Control' },
     { id: 'ai', icon: <Sparkles size={22} />, label: 'AI Chat' },
     { id: 'auditor', icon: <ShieldAlert size={22} />, label: 'Kernel Auditor' },
@@ -19,6 +20,7 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
     { id: 'boardroom', icon: <MessageSquareShare size={22} />, label: 'Neural Boardroom' },
     { id: 'blueprint', icon: <LayoutGrid size={22} />, label: 'Synapse Blueprint' },
     { id: 'army', icon: <Swords size={22} />, label: '1-Man Army' },
+    { id: 'root_army', icon: <Skull size={22} />, label: 'Omega Protocol' },
     { id: 'business', icon: <Briefcase size={22} />, label: 'Enterprise Suite' },
     { id: 'marketing', icon: <Megaphone size={22} />, label: 'Marketing Engine' },
     { id: 'voice', icon: <Radio size={22} />, label: 'Voice Kernel' },

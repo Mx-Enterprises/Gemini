@@ -393,6 +393,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             >
               <BrainCircuit size={12} /> THINKING
             </button>
+            <button 
+              onClick={() => setMode(mode === 'search' ? 'normal' : 'search')}
+              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${mode === 'search' ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-[#2d2d30] border-transparent text-[#858585] hover:text-white'}`}
+            >
+              <Globe size={12} /> SEARCH
+            </button>
             <button onClick={handlePurgeHistory} className="text-[#858585] hover:text-white transition-colors p-1">
               <Trash2 size={14} />
             </button>
@@ -417,7 +423,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       </div>
 
-      <div ref={scrollRef} className={`flex-grow overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/80' : 'bg-[#1e1e1e]/50'}`}>
+      <div ref={scrollRef} className={`flex-grow min-h-0 overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/80' : 'bg-[#1e1e1e]/50'}`}>
         {filteredMessages.map((msg) => (
           <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} group/msgcontainer`}>
             {!msg.isSummary && (
@@ -475,6 +481,27 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 >
                   {msg.content || (msg.isStreaming ? '...' : '')}
                 </ReactMarkdown>
+                {msg.groundingUrls && msg.groundingUrls.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-white/10 flex flex-col gap-1">
+                    <div className="text-[9px] font-bold text-[#858585] uppercase flex items-center gap-1">
+                      <Globe size={10} /> Sources
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {msg.groundingUrls.map((source, idx) => (
+                        <a 
+                          key={idx} 
+                          href={source.uri} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-[10px] bg-black/20 hover:bg-blue-500/20 text-blue-300 hover:text-blue-200 px-2 py-1 rounded truncate max-w-[200px] border border-white/5 hover:border-blue-500/30 transition-colors flex items-center gap-1.5"
+                        >
+                          <div className="w-1 h-1 rounded-full bg-blue-500" />
+                          {source.title || source.uri}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

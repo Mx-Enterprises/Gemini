@@ -15,7 +15,7 @@ export interface Message {
 
 export interface Log {
   id: string;
-  level: 'info' | 'warn' | 'error' | 'trace';
+  level: 'info' | 'warn' | 'error' | 'trace' | 'security';
   source: string;
   message: string;
   timestamp: number;
@@ -81,7 +81,7 @@ export interface MemoryFragment {
 
 export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'cfo' | 'secretary' | 'app_dev' | 'legal' | 'sales' | 'hr';
 
-export type SidebarTab = 'explorer' | 'search' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription' | 'army' | 'business' | 'boardroom' | 'blueprint' | 'marketing' | 'war_room' | 'auditor';
+export type SidebarTab = 'explorer' | 'search' | 'web' | 'ai' | 'voice' | 'image' | 'memory' | 'git' | 'distribution' | 'settings' | 'transcription' | 'army' | 'root_army' | 'business' | 'boardroom' | 'blueprint' | 'marketing' | 'war_room' | 'auditor';
 
 export interface ArmyStep {
   id: string;
@@ -135,4 +135,24 @@ export interface Task {
   persona: ChatPersona;
   status: 'backlog' | 'todo' | 'in_progress' | 'done';
   priority: 'low' | 'medium' | 'high' | 'critical';
+}
+
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error' | 'ai';
+  timestamp: number;
+  actionLabel?: string;
+  action?: () => void;
+}
+
+export interface IntelItem {
+  id: string;
+  source: string;
+  headline: string;
+  summary: string;
+  url: string;
+  timestamp: number;
+  impact: 'low' | 'medium' | 'high';
 }

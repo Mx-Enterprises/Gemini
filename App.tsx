@@ -14,18 +14,22 @@ import DistributionPanel from './components/DistributionPanel';
 import ImageViewer from './components/ImageViewer';
 import TranscriptionPanel from './components/TranscriptionPanel';
 import OneManArmyPanel from './components/OneManArmyPanel';
+import RootArmyPanel from './components/RootArmyPanel';
 import BusinessSuite from './components/BusinessSuite';
 import BoardroomPanel from './components/BoardroomPanel';
 import BlueprintPanel from './components/BlueprintPanel';
 import MarketingPanel from './components/MarketingPanel';
 import WarRoomPanel from './components/WarRoomPanel';
-import PulseDashboard from './components/PulseDashboard';
+import ProjectDashboard from './components/ProjectDashboard';
 import NeuralSandbox from './components/NeuralSandbox';
 import KernelAuditor from './components/KernelAuditor';
-import { SidebarTab, FileSystemItem, File, Message, ChatPersona } from './types';
-import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio } from 'lucide-react';
+import WebSearchPanel from './components/WebSearchPanel'; // NEW
+import CommandPalette from './components/CommandPalette';
+import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification } from './types';
+import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit } from 'lucide-react';
 import { memoryService } from './services/memoryService';
 import { loggerService } from './services/loggerService';
+import { notificationService } from './services/notificationService';
 
 const INITIAL_FS: FileSystemItem[] = [
   { id: 'root_src', name: 'src', type: 'folder', parentId: null },
@@ -47,6 +51,14 @@ const INITIAL_FS: FileSystemItem[] = [
     parentId: null,
     language: 'markdown',
     content: `# 1-Man Empire OS\n\n1. **Build**: Use the Army Console.\n2. **Manage**: Assign tasks in the War Room.\n3. **Scale**: Simulate launches in Marketing.\n`
+  },
+  {
+    id: 'f_protocol',
+    name: 'AgentProtocol.md',
+    type: 'file',
+    parentId: 'root_docs',
+    language: 'markdown',
+    content: `# Neural Swarm Protocol (NSP)\n\n## 1. Architecture Overview\n- **Hierarchical & Mesh Hybrid**: Agents are organized into specialized clusters (e.g., Engineering, Marketing, Legal) managed by a "Cluster Lead." Clusters communicate via a centralized "Root Kernel" (the Super AI orchestrator), but individual agents can establish peer-to-peer (P2P) mesh connections for high-bandwidth, low-latency collaboration on specific tasks.\n\n## 2. Information Sharing\n- **Global Blackboard**: A shared, distributed memory space where high-level state, global variables, and critical alerts are posted. All agents have read access, but write access is restricted to Cluster Leads and the Root Kernel.\n- **Pub/Sub Channels**: Agents subscribe to specific topic channels (e.g., \`#frontend-updates\`, \`#security-alerts\`). When an agent completes a task or finds relevant data, it publishes a payload to the relevant channel.\n- **Direct Neural Links (DNL)**: For 1:1 communication, agents use DNLs to pass context-heavy payloads (like code ASTs or large datasets) without cluttering the global network.\n\n## 3. Task Delegation\n- **Root Orchestrator**: The user or the Root Kernel defines the high-level objective.\n- **Task Decomposition**: The Root Kernel breaks the objective into sub-tasks and broadcasts them to the Cluster Leads.\n- **Bidding System (Contract Net Protocol)**: For ambiguous tasks, agents "bid" on tasks based on their current bandwidth, specialization, and confidence score. The Cluster Lead awards the task to the optimal agent.\n- **Dependency Graphs**: Tasks are tracked using a dynamic Directed Acyclic Graph (DAG). Agents automatically trigger downstream agents when their prerequisite tasks are marked as \`RESOLVED\`.\n\n## 4. Conflict Resolution\n- **Confidence Weighting**: When agents disagree (e.g., two engineering agents propose different architectures), they submit their solutions with a calculated "Confidence Score" based on historical success and data backing.\n- **Peer Review (Consensus)**: If the confidence scores are within a 5% margin, a temporary "Jury Cluster" of 3-5 idle, cross-functional agents is spun up to evaluate and vote on the optimal path.\n- **Root Override**: If consensus cannot be reached within a specified compute cycle limit, the conflict is escalated to the Root Kernel (or the human user) for a final, overriding decision.`
   }
 ];
 
@@ -60,21 +72,62 @@ const App: React.FC = () => {
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [rightPanelWidth, setRightPanelWidth] = useState(450);
   const isResizing = useRef<'sidebar' | 'terminal' | 'right' | null>(null);
+  
+  // Command Palette State
+  const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
 
   const [chatMessages, setChatMessages] = useState<Message[]>(() => memoryService.getChatHistory());
   const [chatPersona, setChatPersona] = useState<ChatPersona>('engineer');
   const [chatMode, setChatMode] = useState<'normal' | 'search' | 'fast'>('normal');
   const [chatIsThinking, setChatIsThinking] = useState(false);
   const [chatInput, setChatInput] = useState('');
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  
+  // Notifications State
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+
+  // Theming Variables based on Persona
+  const getThemeColors = () => {
+    switch(chatPersona) {
+      case 'root': return { accent: '#ef4444', border: '#7f1d1d', glow: 'rgba(239,68,68,0.2)' }; // Red
+      case 'engineer': return { accent: '#3b82f6', border: '#1e3a8a', glow: 'rgba(59,130,246,0.2)' }; // Blue
+      case 'sales': return { accent: '#22c55e', border: '#14532d', glow: 'rgba(34,197,94,0.2)' }; // Green
+      case 'hacker': return { accent: '#a855f7', border: '#581c87', glow: 'rgba(168,85,247,0.2)' }; // Purple
+      default: return { accent: '#007acc', border: '#2b2b2b', glow: 'rgba(0,122,204,0.15)' }; // Default
+    }
+  };
+  const theme = getThemeColors();
 
   useEffect(() => {
-    const checkKey = async () => {
-      if ((window as any).aistudio?.hasSelectedApiKey) {
-        setHasKey(await (window as any).aistudio.hasSelectedApiKey());
-      } else setHasKey(true);
+    // Attempt to prompt for key if needed, but don't block UI
+    const initKey = async () => {
+        try {
+            if ((window as any).aistudio?.hasSelectedApiKey) {
+                const has = await (window as any).aistudio.hasSelectedApiKey();
+                if (!has) {
+                    notificationService.add('API Key Required', 'Please select a Google AI Studio key to enable neural features.', 'warning', 'Select Key', () => (window as any).aistudio.openSelectKey());
+                }
+            }
+        } catch (e) {
+            console.warn("API Key check skipped", e);
+        }
     };
-    checkKey();
+    initKey();
+    
+    const unsubNotify = notificationService.subscribe(setNotifications);
+    
+    // Keybind for Palette
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+            e.preventDefault();
+            setIsCmdPaletteOpen(prev => !prev);
+        }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+        unsubNotify();
+        window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,6 +158,7 @@ const App: React.FC = () => {
     updateFileContent(code);
     setActiveTab('explorer');
     loggerService.info('Editor', 'Applied Neural Patch.');
+    notificationService.add('Patch Applied', 'Code applied to current file.', 'success');
   };
 
   const handleCreateItem = (type: 'file' | 'folder', parentId: string | null) => {
@@ -112,6 +166,17 @@ const App: React.FC = () => {
     const newItem: FileSystemItem = { id, name: type === 'folder' ? 'New Folder' : 'module.ts', type, parentId, content: type === 'file' ? '' : undefined, language: 'typescript' };
     setFileSystem(prev => [...prev, newItem]);
     if (type === 'file') setActiveFileId(id);
+  };
+  
+  // Specific handler for Terminal
+  const handleTerminalCreateFile = (name: string, content: string) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      setFileSystem(prev => [...prev, { id, name, type: 'file', parentId: null, content, language: 'typescript' }]);
+  };
+  
+  const handleTerminalCreateFolder = (name: string) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      setFileSystem(prev => [...prev, { id, name, type: 'folder', parentId: null }]);
   };
 
   const handleDeleteItem = (id: string) => {
@@ -127,32 +192,62 @@ const App: React.FC = () => {
     const id = Math.random().toString(36).substr(2, 9);
     setFileSystem(prev => [...prev, { id, name: fileName, type: 'file', parentId: null, content, language: 'typescript' }]);
   };
+  
+  const handleCmdAction = (action: string) => {
+      switch(action) {
+          case 'toggle_terminal': setIsTerminalOpen(prev => !prev); break;
+          case 'toggle_sandbox': setIsPreviewOpen(prev => !prev); break;
+          case 'clear_memory': memoryService.clearSessionContext(); notificationService.add('System', 'Memory Purged', 'info'); break;
+          case 'audit': setActiveTab('auditor'); break;
+      }
+  };
 
   const currentFileItem = fileSystem.find(f => f.id === activeFileId && f.type === 'file');
   const projectFiles: File[] = fileSystem.filter(item => item.type === 'file').map(item => ({ id: item.id, name: item.name, content: item.content || '', language: item.language || 'typescript' }));
   const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
 
-  if (hasKey === false) {
-    return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1e1e1e] text-white p-8 text-center font-mono">
-        <Sparkles size={48} className="text-blue-500 animate-pulse mb-8" />
-        <h1 className="text-2xl font-bold mb-4 tracking-[0.4em] uppercase">Kernel Key Required</h1>
-        <button onClick={async () => { await (window as any).aistudio.openSelectKey(); setHasKey(true); }} className="bg-[#007acc] hover:bg-blue-600 px-10 py-3 rounded-lg font-bold shadow-[0_0_20px_rgba(0,122,204,0.4)]">INITIALIZE LINK</button>
-      </div>
-    );
-  }
+  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor');
 
-  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor');
+  // Notification Icon Helper
+  const getNotifyIcon = (type: Notification['type']) => {
+     switch(type) {
+         case 'success': return <CheckCircle2 size={16} className="text-emerald-400" />;
+         case 'warning': return <AlertTriangle size={16} className="text-orange-400" />;
+         case 'error': return <AlertOctagon size={16} className="text-red-400" />;
+         case 'ai': return <BrainCircuit size={16} className="text-purple-400" />;
+         default: return <Info size={16} className="text-blue-400" />;
+     }
+  };
 
   return (
-    <div className="h-full w-full flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden relative">
-      <div className="h-9 bg-[#252526]/80 backdrop-blur-md flex items-center justify-between px-4 text-[11px] font-medium border-b border-[#1a1a1a] z-40 select-none">
+    <div 
+        className="h-screen w-screen flex flex-col bg-[#1e1e1e] text-[#cccccc] overflow-hidden relative transition-colors duration-700"
+        style={{
+            '--vscode-accent': theme.accent,
+            '--vscode-border': theme.border,
+        } as React.CSSProperties}
+    >
+      <CommandPalette 
+        isOpen={isCmdPaletteOpen} 
+        onClose={() => setIsCmdPaletteOpen(false)}
+        files={fileSystem}
+        onSelectFile={(id) => setActiveFileId(id)}
+        onSwitchPersona={(p) => setChatPersona(p)}
+        onAction={handleCmdAction}
+      />
+    
+      <div className="h-9 bg-[#252526]/80 backdrop-blur-md flex items-center justify-between px-4 text-[11px] font-medium border-b border-[var(--vscode-border)] z-40 select-none">
         <div className="flex items-center gap-3">
-          <div className="bg-[#007acc] px-2 py-0.5 rounded-sm text-white font-black text-[10px] tracking-tighter uppercase">IDE v3.5</div>
+          <div className="px-2 py-0.5 rounded-sm text-white font-black text-[10px] tracking-tighter uppercase transition-colors duration-500" style={{ backgroundColor: theme.accent }}>IDE v3.5</div>
           <span className="opacity-40 tracking-[0.3em] font-bold text-[9px] font-mono uppercase">Neural_Kernel_Armed</span>
         </div>
-        <div className="flex items-center gap-1.5 text-rose-400 font-mono text-[9px] animate-pulse uppercase tracking-widest">
-            <Radio size={10} /> Link Operational
+        <div className="flex items-center gap-4">
+             <div className="flex items-center gap-1 text-[#888] text-[9px] bg-[#333] px-2 py-0.5 rounded border border-[#444]">
+                <span className="font-bold">Cmd+K</span> to Search
+             </div>
+             <div className="flex items-center gap-1.5 font-mono text-[9px] animate-pulse uppercase tracking-widest" style={{ color: theme.accent }}>
+                <Radio size={10} /> Link Operational
+             </div>
         </div>
       </div>
 
@@ -161,7 +256,7 @@ const App: React.FC = () => {
         
         <div style={{ width: sidebarWidth }} className="h-full bg-[#252526]/50 backdrop-blur-sm flex flex-col border-r border-[#1a1a1a] overflow-hidden relative">
           {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={()=>{}} onMoveItem={()=>{}} onImportFiles={()=>{}} onAnalyzeRepo={()=>{}} />}
-          {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={setActiveFileId} />}
+          {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={(id) => setActiveFileId(id)} />}
           {activeTab === 'memory' && <MemoryPanel />}
           {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
           {activeTab === 'transcription' && <TranscriptionPanel />}
@@ -176,24 +271,26 @@ const App: React.FC = () => {
               isImageFile ? <ImageViewer content={currentFileItem.content || ''} fileName={currentFileItem.name} onClose={() => setActiveFileId(null)} />
               : <Editor content={currentFileItem.content || ''} onChange={updateFileContent} fileName={currentFileItem.name} fileId={currentFileItem.id} remoteCursors={[]} />
             ) : (
-              <PulseDashboard files={fileSystem} />
+              <ProjectDashboard />
             )}
           </div>
           {isTerminalOpen && (
             <div style={{ height: terminalHeight }} className="border-t border-[#2b2b2b] relative bg-[#1e1e1e]">
               <div onMouseDown={() => { isResizing.current = 'terminal'; document.body.style.cursor = 'row-resize'; }} className="absolute top-0 left-0 right-0 h-1.5 cursor-row-resize hover:bg-blue-500/50 transition-colors z-50" />
-              <Terminal onClose={() => setIsTerminalOpen(false)} />
+              <Terminal onClose={() => setIsTerminalOpen(false)} files={fileSystem} onCreateFile={handleTerminalCreateFile} onDeleteItem={handleDeleteItem} onCreateFolder={handleTerminalCreateFolder} />
             </div>
           )}
         </div>
 
         {isRightPanelOpen && (
-          <div style={{ width: rightPanelWidth }} className="h-full border-l border-[#1a1a1a] neural-glow z-20 relative bg-[#252526]">
+          <div style={{ width: rightPanelWidth, boxShadow: `0 0 30px ${theme.glow}` }} className="h-full border-l border-[#1a1a1a] z-20 relative bg-[#252526] transition-shadow duration-500">
              <div onMouseDown={() => { isResizing.current = 'right'; document.body.style.cursor = 'col-resize'; }} className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50" />
              {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} messages={chatMessages} setMessages={setChatMessages} persona={chatPersona} setPersona={setChatPersona} mode={chatMode} setMode={setChatMode} isThinking={chatIsThinking} setIsThinking={setChatIsThinking} input={chatInput} setInput={setChatInput} />}
+             {activeTab === 'web' && <WebSearchPanel />}
              {activeTab === 'voice' && <VoiceKernel persona={chatPersona} />}
              {activeTab === 'image' && <ImageEditorPanel />}
              {activeTab === 'army' && <OneManArmyPanel files={fileSystem} onCreateFile={handleArmyCreateFile} onRefreshExplorer={() => {}} />}
+             {activeTab === 'root_army' && <RootArmyPanel files={fileSystem} onCreateFile={handleArmyCreateFile} onRefreshExplorer={() => {}} currentPersona={chatPersona} />}
              {activeTab === 'business' && <BusinessSuite />}
              {activeTab === 'boardroom' && <BoardroomPanel />}
              {activeTab === 'blueprint' && <BlueprintPanel files={fileSystem} onSelectFile={setActiveFileId} />}
@@ -204,15 +301,49 @@ const App: React.FC = () => {
         )}
       </div>
 
-      <div className="h-6 flex items-center justify-between px-3 status-bar-blur text-white/90 z-50 select-none font-bold text-[9px] uppercase tracking-widest">
+      <div className="h-6 flex items-center justify-between px-3 status-bar-blur text-white/90 z-50 select-none font-bold text-[9px] uppercase tracking-widest transition-colors duration-500" style={{ borderTop: `1px solid ${theme.border}` }}>
         <div className="flex items-center gap-4">
           <button onClick={() => setIsTerminalOpen(!isTerminalOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><TermIcon size={12} /> TERMINAL</button>
           <button onClick={() => setIsPreviewOpen(!isPreviewOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><Monitor size={12} /> {isPreviewOpen ? 'EDITOR' : 'SANDBOX'}</button>
         </div>
         <div className="flex items-center gap-4 font-mono">
-            <div className="flex items-center gap-2 text-white"><div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> KERNEL_ENGAGED</div>
-            <div className="opacity-40">GEMINI_LENS_ENABLED</div>
+            <div className="flex items-center gap-2" style={{ color: theme.accent }}>
+                <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> KERNEL_ENGAGED
+            </div>
+            <div className="opacity-40">{chatPersona.toUpperCase()}_MODE</div>
         </div>
+      </div>
+
+      {/* Real-time Notifications Container */}
+      <div className="fixed bottom-10 right-10 z-[100] flex flex-col gap-3 max-w-sm pointer-events-none">
+         {notifications.map(notif => (
+             <div 
+                key={notif.id} 
+                className={`pointer-events-auto bg-[#252526] border-l-4 rounded shadow-2xl p-3 flex gap-3 items-start animate-in slide-in-from-right-10 fade-in duration-300 ${
+                    notif.type === 'error' ? 'border-red-500' :
+                    notif.type === 'warning' ? 'border-orange-500' :
+                    notif.type === 'success' ? 'border-emerald-500' :
+                    notif.type === 'ai' ? 'border-purple-500' : 'border-blue-500'
+                }`}
+             >
+                <div className="mt-0.5">{getNotifyIcon(notif.type)}</div>
+                <div className="flex-grow">
+                    <div className="flex justify-between items-start">
+                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider">{notif.title}</h4>
+                        <button onClick={() => notificationService.remove(notif.id)} className="text-[#666] hover:text-white"><X size={12} /></button>
+                    </div>
+                    <p className="text-[11px] text-[#ccc] leading-snug mt-1">{notif.message}</p>
+                    {notif.action && (
+                        <button 
+                            onClick={() => { notif.action?.(); notificationService.remove(notif.id); }}
+                            className="mt-2 text-[10px] font-bold bg-[#333] hover:bg-[#444] px-2 py-1 rounded text-white transition-colors uppercase"
+                        >
+                            {notif.actionLabel || 'Execute'}
+                        </button>
+                    )}
+                </div>
+             </div>
+         ))}
       </div>
     </div>
   );
