@@ -31,23 +31,23 @@ export const orchestrationService = {
         
         USER REQUEST: "${request}"
         
-        AVAILABLE PERSONAS:
-        - engineer: Coding, implementation, debugging.
-        - architect: System design, planning, structure.
-        - hacker: Security, penetration testing, low-level optimization.
-        - designer: UI/UX, visual elements, CSS.
-        - tester: Quality assurance, unit tests, edge cases.
-        - devops: Deployment, CI/CD, infrastructure.
-        - product: Requirements, user stories, feature definition.
-        - cfo: Budgeting, financial analysis, resource allocation.
-        - legal: Compliance, licensing, privacy.
-        - secretary: Documentation, scheduling, organization.
+        AVAILABLE PERSONAS & SPECIALIZATIONS:
+        - engineer (Weight: 10 for Code, 5 for Logic): Implementation, debugging, algorithms.
+        - architect (Weight: 10 for Design, 8 for Logic): System structure, high-level planning.
+        - hacker (Weight: 10 for Security, 7 for Optimization): Penetration testing, performance.
+        - designer (Weight: 10 for UI/UX, 6 for CSS): Visuals, user experience.
+        - tester (Weight: 10 for QA, 5 for Edge Cases): Unit tests, integration testing.
+        - devops (Weight: 10 for Infrastructure, 6 for CI/CD): Deployment, automation.
+        - product (Weight: 10 for Requirements, 7 for Strategy): User stories, feature roadmap.
+        - cfo (Weight: 10 for Finance, 5 for Resources): Cost analysis, budgeting.
+        - legal (Weight: 10 for Compliance, 4 for Privacy): Licensing, regulatory.
+        - secretary (Weight: 10 for Admin, 3 for Docs): Documentation, organization.
         
         INSTRUCTIONS:
         1. Return a JSON array of tasks.
         2. Each task must have: id, title, description, assignedPersona, and dependencies (array of task IDs).
-        3. Ensure dependencies form a logical sequence (e.g., design before implementation).
-        4. Be specific in descriptions.
+        3. Use the weights to assign the most suitable persona.
+        4. Ensure dependencies form a logical Directed Acyclic Graph (DAG).
       `,
       config: {
         systemInstruction: systemInstruction,

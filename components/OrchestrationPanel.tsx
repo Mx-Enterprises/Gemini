@@ -56,41 +56,63 @@ const OrchestrationPanel: React.FC<OrchestrationPanelProps> = ({ files }) => {
     setIsExecuting(true);
     setOrchestration(prev => prev ? { ...prev, status: 'executing' } : null);
 
-    const updatedTasks = [...orchestration.tasks];
+    const tasks = [...orchestration.tasks];
+    const completedTaskIds = new Set<string>();
     let previousResults = "";
 
-    for (let i = 0; i < updatedTasks.length; i++) {
-      const task = updatedTasks[i];
-      
-      // Update status to in_progress
-      updatedTasks[i] = { ...task, status: 'in_progress' };
-      setOrchestration(prev => prev ? { ...prev, tasks: [...updatedTasks] } : null);
+    const executeNextAvailableTasks = async (): Promise<boolean> => {
+      // Find tasks that are pending and have all dependencies met
+      const availableTasks = tasks.filter(t => 
+        t.status === 'pending' && 
+        t.dependencies.every(depId => completedTaskIds.has(depId))
+      );
 
+      if (availableTasks.length === 0) {
+        // Check if we are actually done or stuck
+        const allDone = tasks.every(t => t.status === 'completed');
+        const anyFailed = tasks.some(t => t.status === 'failed');
+        return allDone || anyFailed;
+      }
+
+      // Execute available tasks (we can do them in parallel or sequence)
+      // For better UI feedback, we'll do them in sequence but they are logically independent
+      for (const task of availableTasks) {
+        const taskIdx = tasks.findIndex(t => t.id === task.id);
+        tasks[taskIdx] = { ...task, status: 'in_progress' };
+        setOrchestration(prev => prev ? { ...prev, tasks: [...tasks] } : null);
+
+        try {
+          const result = await orchestrationService.executeTask(task, contextFiles, previousResults);
+          tasks[taskIdx] = { ...tasks[taskIdx], status: 'completed', result };
+          completedTaskIds.add(task.id);
+          previousResults += `\n\n--- Task: ${task.title} ---\n${result}`;
+          setOrchestration(prev => prev ? { ...prev, tasks: [...tasks] } : null);
+        } catch (error) {
+          console.error(`Task ${task.id} failed`, error);
+          tasks[taskIdx] = { ...tasks[taskIdx], status: 'failed' };
+          setOrchestration(prev => prev ? { ...prev, tasks: [...tasks], status: 'failed' } : null);
+          return true; // Stop execution
+        }
+      }
+
+      return executeNextAvailableTasks(); // Recurse to find next batch
+    };
+
+    const isFinished = await executeNextAvailableTasks();
+
+    if (isFinished && tasks.every(t => t.status === 'completed')) {
+      // Aggregate results
       try {
-        const result = await orchestrationService.executeTask(task, contextFiles, previousResults);
-        updatedTasks[i] = { ...updatedTasks[i], status: 'completed', result };
-        previousResults += `\n\n--- Task: ${task.title} ---\n${result}`;
-        setOrchestration(prev => prev ? { ...prev, tasks: [...updatedTasks] } : null);
+        const finalResult = await orchestrationService.aggregateResults(orchestration.originalRequest, tasks);
+        setOrchestration(prev => prev ? { ...prev, status: 'completed', finalResult } : null);
+        notificationService.success('Orchestration', 'All tasks completed successfully.');
       } catch (error) {
-        console.error(`Task ${task.id} failed`, error);
-        updatedTasks[i] = { ...updatedTasks[i], status: 'failed' };
-        setOrchestration(prev => prev ? { ...prev, tasks: [...updatedTasks], status: 'failed' } : null);
-        setIsExecuting(false);
-        return;
+        console.error('Aggregation failed', error);
+        setOrchestration(prev => prev ? { ...prev, status: 'failed' } : null);
       }
     }
 
-    // Aggregate results
-    try {
-      const finalResult = await orchestrationService.aggregateResults(orchestration.originalRequest, updatedTasks);
-      setOrchestration(prev => prev ? { ...prev, status: 'completed', finalResult } : null);
-      notificationService.success('Orchestration', 'All tasks completed successfully.');
-    } catch (error) {
-      console.error('Aggregation failed', error);
-      setOrchestration(prev => prev ? { ...prev, status: 'failed' } : null);
-    } finally {
-      setIsExecuting(false);
-    }
+    setIsExecuting(false);
   };
 
   return (
@@ -148,7 +170,31 @@ const OrchestrationPanel: React.FC<OrchestrationPanelProps> = ({ files }) => {
           )}
 
           {orchestration && (
-            <div className="space-y-4">
+            <div className="space-y-6">
+              {/* Visual Flow Representation */}
+              <div className="bg-white dark:bg-[#252526] border border-gray-200 dark:border-[#333] rounded-2xl p-4 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-4 min-w-max pb-2">
+                  {orchestration.tasks.map((task, idx) => (
+                    <React.Fragment key={task.id}>
+                      <div className="flex flex-col items-center gap-2">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all ${
+                          task.status === 'completed' ? 'bg-emerald-500/10 border-emerald-500 text-emerald-500' :
+                          task.status === 'in_progress' ? 'bg-blue-500/10 border-blue-500 text-blue-500 animate-pulse' :
+                          task.status === 'failed' ? 'bg-rose-500/10 border-rose-500 text-rose-500' :
+                          'bg-gray-100 dark:bg-[#1e1e1e] border-gray-300 dark:border-[#444] text-gray-400'
+                        }`}>
+                          <img src={`https://api.dicebear.com/7.x/bottts/svg?seed=${task.assignedPersona}`} alt={task.assignedPersona} className="w-6 h-6" />
+                        </div>
+                        <span className="text-[8px] font-bold uppercase truncate max-w-[60px]">{task.title}</span>
+                      </div>
+                      {idx < orchestration.tasks.length - 1 && (
+                        <ChevronRight size={14} className="text-gray-300 dark:text-[#444] flex-shrink-0" />
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {orchestration.tasks.map((task, idx) => (
                   <div 
@@ -177,6 +223,19 @@ const OrchestrationPanel: React.FC<OrchestrationPanelProps> = ({ files }) => {
                     </div>
                     <p className="text-[11px] text-gray-500 dark:text-[#969696] mb-4 leading-relaxed">{task.description}</p>
                     
+                    {task.dependencies.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-3">
+                        {task.dependencies.map(depId => {
+                          const depTask = orchestration.tasks.find(t => t.id === depId);
+                          return (
+                            <span key={depId} className="text-[8px] bg-gray-100 dark:bg-[#1e1e1e] text-gray-400 px-1.5 py-0.5 rounded border border-gray-200 dark:border-[#333]">
+                              Requires: {depTask?.title || depId}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {task.result && (
                       <div className="mt-4 p-3 bg-gray-50 dark:bg-[#1e1e1e] rounded-xl border border-gray-200 dark:border-[#333] max-h-32 overflow-y-auto custom-scrollbar">
                         <pre className="text-[10px] text-gray-600 dark:text-[#aaa] whitespace-pre-wrap font-mono">{task.result}</pre>

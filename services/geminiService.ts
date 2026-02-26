@@ -365,6 +365,63 @@ ${code}`,
     return JSON.parse(response.text || '[]');
   },
 
+  async suggestRefactoringOpportunities(code: string, fileName: string) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: `Analyze the following code in "${fileName}" for potential refactoring opportunities. 
+Suggest improvements such as:
+- Simplifying complex logic
+- Extracting functions
+- Applying design patterns
+- Enhancing readability and efficiency
+
+Return a JSON array of objects with the following structure:
+{
+  "title": string,
+  "description": string,
+  "originalCode": string,
+  "refactoredCode": string
+}
+
+Code:
+${code}`,
+      config: { 
+        responseMimeType: 'application/json',
+        safetySettings: SAFETY_SETTINGS,
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              description: { type: Type.STRING },
+              originalCode: { type: Type.STRING },
+              refactoredCode: { type: Type.STRING }
+            },
+            required: ["title", "description", "originalCode", "refactoredCode"]
+          }
+        }
+      }
+    });
+    return JSON.parse(response.text || '[]');
+  },
+
+  async explainCode(code: string, fileName: string) {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: `Explain the following code block from "${fileName}" in natural language. 
+Focus on its functionality, purpose, and potential side effects.
+Use markdown for formatting.
+
+Code:
+${code}`,
+      config: { safetySettings: SAFETY_SETTINGS }
+    });
+    return response.text || "No explanation generated.";
+  },
+
   async generateCodeFromPrompt(prompt: string, context: string, fileName: string) {
     const ai = getAI();
     const response = await ai.models.generateContent({

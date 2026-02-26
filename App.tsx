@@ -20,12 +20,12 @@ import BoardroomPanel from './components/BoardroomPanel';
 import BlueprintPanel from './components/BlueprintPanel';
 import MarketingPanel from './components/MarketingPanel';
 import WarRoomPanel from './components/WarRoomPanel';
+import OrchestrationPanel from './components/OrchestrationPanel';
 import ProjectDashboard from './components/ProjectDashboard';
 import NeuralSandbox from './components/NeuralSandbox';
 import KernelAuditor from './components/KernelAuditor';
 import WebSearchPanel from './components/WebSearchPanel'; // NEW
 import CommandPalette from './components/CommandPalette';
-import OrchestrationPanel from './components/OrchestrationPanel';
 import ProblemsPanel from './components/ProblemsPanel';
 import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor } from './types';
 import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit, Sun, Moon } from 'lucide-react';
@@ -365,6 +365,7 @@ const App: React.FC = () => {
              {activeTab === 'blueprint' && <BlueprintPanel files={fileSystem} onSelectFile={setActiveFileId} />}
              {activeTab === 'marketing' && <MarketingPanel />}
              {activeTab === 'war_room' && <WarRoomPanel />}
+             {activeTab === 'orchestrator' && <OrchestrationPanel files={fileSystem} />}
              {activeTab === 'auditor' && <KernelAuditor persona={chatPersona} />}
           </div>
         )}
