@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert, Skull, Globe, AlertCircle, Layers } from 'lucide-react';
+import { Files, Search, Sparkles, Image as ImageIcon, Settings, User, Brain, GitBranch, Package, Mic, Radio, Swords, Briefcase, MessageSquareShare, LayoutGrid, Megaphone, Target, ShieldAlert, Skull, Globe, AlertCircle, Layers, Activity } from 'lucide-react';
 import { SidebarTab } from '../types';
 
 interface ActivityBarProps {
@@ -15,6 +15,7 @@ const ActivityBar: React.FC<ActivityBarProps> = ({ activeTab, setActiveTab }) =>
     { id: 'web', icon: <Globe size={22} />, label: 'Web Intelligence' },
     { id: 'git', icon: <GitBranch size={22} />, label: 'Source Control' },
     { id: 'problems', icon: <AlertCircle size={22} />, label: 'Problems' },
+    { id: 'lsp_inspector', icon: <Activity size={22} />, label: 'LSP Inspector' },
     { id: 'ai', icon: <Sparkles size={22} />, label: 'AI Chat' },
     { id: 'auditor', icon: <ShieldAlert size={22} />, label: 'Kernel Auditor' },
     { id: 'orchestrator', icon: <Layers size={22} />, label: 'Task Orchestrator' },

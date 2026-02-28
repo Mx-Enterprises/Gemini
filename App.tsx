@@ -27,6 +27,7 @@ import KernelAuditor from './components/KernelAuditor';
 import WebSearchPanel from './components/WebSearchPanel'; // NEW
 import CommandPalette from './components/CommandPalette';
 import ProblemsPanel from './components/ProblemsPanel';
+import LspInspectorPanel from './components/LspInspectorPanel';
 import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor } from './types';
 import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit, Sun, Moon } from 'lucide-react';
 import { memoryService } from './services/memoryService';
@@ -368,6 +369,7 @@ const App: React.FC = () => {
              {activeTab === 'war_room' && <WarRoomPanel />}
              {activeTab === 'orchestrator' && <OrchestrationPanel files={fileSystem} />}
              {activeTab === 'auditor' && <KernelAuditor persona={chatPersona} />}
+             {activeTab === 'lsp_inspector' && <LspInspectorPanel />}
           </div>
         )}
       </div>

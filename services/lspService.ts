@@ -6,12 +6,22 @@ type Diagnostic = {
   severity: 'error' | 'warning' | 'info';
 };
 
+export type LspMessageLog = {
+  id: string;
+  timestamp: number;
+  direction: 'in' | 'out';
+  message: any;
+};
+
 class LspService {
   private ws: WebSocket | null = null;
   private messageId = 1;
   private pendingRequests = new Map<number, { resolve: (val: any) => void; reject: (err: any) => void }>();
   private diagnosticsListeners = new Set<(fileId: string, diagnostics: Diagnostic[]) => void>();
   private fileDiagnostics = new Map<string, Diagnostic[]>();
+  
+  private messageLogs: LspMessageLog[] = [];
+  private logListeners = new Set<(logs: LspMessageLog[]) => void>();
 
   connect() {
     if (this.ws) return;
@@ -27,6 +37,8 @@ class LspService {
 
     this.ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      this.logMessage('in', msg);
+      
       if (msg.id && this.pendingRequests.has(msg.id)) {
         const { resolve, reject } = this.pendingRequests.get(msg.id)!;
         this.pendingRequests.delete(msg.id);
@@ -47,6 +59,23 @@ class LspService {
     };
   }
 
+  private logMessage(direction: 'in' | 'out', message: any) {
+    const log: LspMessageLog = {
+      id: Math.random().toString(36).substring(2, 9),
+      timestamp: Date.now(),
+      direction,
+      message
+    };
+    this.messageLogs = [...this.messageLogs, log].slice(-100); // Keep last 100
+    this.logListeners.forEach(l => l(this.messageLogs));
+  }
+
+  onLogUpdate(listener: (logs: LspMessageLog[]) => void) {
+    this.logListeners.add(listener);
+    listener(this.messageLogs);
+    return () => this.logListeners.delete(listener);
+  }
+
   onDiagnostics(listener: (fileId: string, diagnostics: Diagnostic[]) => void) {
     this.diagnosticsListeners.add(listener);
     return () => this.diagnosticsListeners.delete(listener);
@@ -63,13 +92,17 @@ class LspService {
       }
       const id = this.messageId++;
       this.pendingRequests.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+      const msg = { jsonrpc: '2.0', id, method, params };
+      this.logMessage('out', msg);
+      this.ws.send(JSON.stringify(msg));
     });
   }
 
   private sendNotification(method: string, params: any) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ jsonrpc: '2.0', method, params }));
+    const msg = { jsonrpc: '2.0', method, params };
+    this.logMessage('out', msg);
+    this.ws.send(JSON.stringify(msg));
   }
 
   didOpen(fileId: string, text: string) {
