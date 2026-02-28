@@ -2,75 +2,132 @@ import express from "express";
 import { createServer as createViteServer } from "vite";
 import { createServer } from "http";
 import { WebSocketServer, WebSocket } from "ws";
+import { InitializeParams, InitializeResult, TextDocumentSyncKind } from "vscode-languageserver";
 
 const app = express();
 const server = createServer(app);
-const wss = new WebSocketServer({ server });
+const lspWss = new WebSocketServer({ noServer: true });
 const PORT = 3000;
 
 app.use(express.json());
 
-// WebSocket Collaboration Logic
-const clients = new Set<WebSocket>();
-
-wss.on("connection", (ws) => {
-  clients.add(ws);
-  
-  ws.on("message", (data) => {
-    // Broadcast to all other clients
-    const message = data.toString();
-    clients.forEach((client) => {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
-        client.send(message);
-      }
-    });
-  });
-
-  ws.on("close", () => {
-    clients.delete(ws);
-  });
-});
-
 // Mock LSP State
 let isInitialized = false;
-let isShutdown = false;
 
-// Core LSP Logic (Simplified for demonstration)
-const lspLogic = {
-  initialize: (params: InitializeParams): InitializeResult => {
-    isInitialized = true;
-    return {
-      capabilities: {
-        textDocumentSync: TextDocumentSyncKind.Incremental,
-        hoverProvider: true,
-        completionProvider: {
-          resolveProvider: true,
+// Simple in-memory document store
+const documents = new Map<string, string>();
+
+lspWss.on("connection", (ws) => {
+  ws.on("message", (data) => {
+    try {
+      const msg = JSON.parse(data.toString());
+      
+      if (msg.method === "initialize") {
+        isInitialized = true;
+        ws.send(JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: {
+            capabilities: {
+              textDocumentSync: TextDocumentSyncKind.Full,
+              completionProvider: { resolveProvider: false },
+              hoverProvider: true,
+              definitionProvider: true,
+            }
+          }
+        }));
+      } else if (msg.method === "textDocument/didOpen") {
+        const { uri, text } = msg.params.textDocument;
+        documents.set(uri, text);
+        validateDocument(ws, uri, text);
+      } else if (msg.method === "textDocument/didChange") {
+        const { uri } = msg.params.textDocument;
+        const text = msg.params.contentChanges[0].text;
+        documents.set(uri, text);
+        validateDocument(ws, uri, text);
+      } else if (msg.method === "textDocument/completion") {
+        ws.send(JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: [
+            { label: 'console.log', kind: 3, insertText: 'console.log($1)' },
+            { label: 'function', kind: 14, insertText: 'function ${1:name}() {\n\t$0\n}' },
+            { label: 'import', kind: 14, insertText: 'import { $1 } from "$2";' },
+            { label: 'export', kind: 14, insertText: 'export const $1 = $2;' },
+            { label: 'React.FC', kind: 3, insertText: 'React.FC<$1>' },
+            { label: 'useState', kind: 3, insertText: 'const [$1, set${1/(.*)/${1:/capitalize}/}] = useState($2);' },
+            { label: 'useEffect', kind: 3, insertText: 'useEffect(() => {\n\t$1\n}, [$2]);' }
+          ]
+        }));
+      } else if (msg.method === "textDocument/hover") {
+        ws.send(JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: {
+            contents: {
+              kind: 'markdown',
+              value: 'Hover information provided by LSP server.'
+            }
+          }
+        }));
+      } else if (msg.method === "textDocument/definition") {
+        ws.send(JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: null // Mock definition
+        }));
+      }
+    } catch (e) {
+      console.error("LSP Error:", e);
+    }
+  });
+});
+
+function validateDocument(ws: WebSocket, uri: string, text: string) {
+  const diagnostics: any[] = [];
+  const lines = text.split('\n');
+  
+  lines.forEach((line, i) => {
+    if (line.includes('TODO')) {
+      diagnostics.push({
+        severity: 2, // Warning
+        range: {
+          start: { line: i, character: line.indexOf('TODO') },
+          end: { line: i, character: line.indexOf('TODO') + 4 }
         },
-      },
-    };
-  },
-  shutdown: () => {
-    isShutdown = true;
-    return null;
-  },
-  exit: () => {
-    process.exit(0);
+        message: 'TODO found',
+        source: 'LSP'
+      });
+    }
+    if (line.includes('console.log')) {
+      diagnostics.push({
+        severity: 3, // Information
+        range: {
+          start: { line: i, character: line.indexOf('console.log') },
+          end: { line: i, character: line.indexOf('console.log') + 11 }
+        },
+        message: 'Consider removing console.log in production',
+        source: 'LSP'
+      });
+    }
+  });
+
+  ws.send(JSON.stringify({
+    jsonrpc: "2.0",
+    method: "textDocument/publishDiagnostics",
+    params: { uri, diagnostics }
+  }));
+}
+
+server.on('upgrade', (request, socket, head) => {
+  const pathname = request.url;
+  if (pathname === '/lsp') {
+    lspWss.handleUpgrade(request, socket, head, (ws) => {
+      lspWss.emit('connection', ws, request);
+    });
+  } else {
+    socket.destroy();
   }
-};
-
-// API Endpoints to simulate LSP requests from the frontend "client"
-app.post("/api/lsp/initialize", (req, res) => {
-  const result = lspLogic.initialize(req.body);
-  res.json({ jsonrpc: "2.0", id: req.body.id, result });
-});
-
-app.post("/api/lsp/shutdown", (req, res) => {
-  const result = lspLogic.shutdown();
-  res.json({ jsonrpc: "2.0", id: req.body.id, result });
-});
-
-app.get("/api/lsp/status", (req, res) => {
-  res.json({ isInitialized, isShutdown });
 });
 
 async function startServer() {
@@ -84,7 +141,7 @@ async function startServer() {
     app.use(express.static("dist"));
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }

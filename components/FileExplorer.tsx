@@ -1,9 +1,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus, ImagePlus, Upload, FileArchive, FolderInput, ScanSearch, Download, Archive, MoreVertical, MousePointer2, Copy, Scissors } from 'lucide-react';
+import { Folder, FolderOpen, File as FileIcon, FileCode, Plus, Trash2, Edit2, ChevronRight, ChevronDown, FolderPlus, FilePlus, ImagePlus, Upload, FileArchive, FolderInput, ScanSearch, Download, Archive, MoreVertical, MousePointer2, Copy, Scissors, AlertCircle } from 'lucide-react';
 import { FileSystemItem } from '../types';
 import JSZip from 'jszip';
 import { fileImportService } from '../services/fileImportService';
+import { lspService } from '../services/lspService';
 
 interface FileExplorerProps {
   items: FileSystemItem[];
@@ -36,6 +37,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
   const [isImporting, setIsImporting] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: FileSystemItem | null } | null>(null);
+  const [fileDiagnostics, setFileDiagnostics] = useState<Record<string, number>>({});
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +47,14 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
   const [currentUploadParent, setCurrentUploadParent] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = lspService.onDiagnostics((fileId, diagnostics) => {
+      const errorCount = diagnostics.filter(d => d.severity === 'error' || d.severity === 'warning').length;
+      setFileDiagnostics(prev => ({ ...prev, [fileId]: errorCount }));
+    });
+    return () => unsub();
+  }, []);
 
   // Auto-Rename Effect: Detects new items and enters edit mode automatically
   useEffect(() => {
@@ -340,7 +350,14 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                     className="bg-white dark:bg-[#3c3c3c] text-gray-800 dark:text-white text-xs px-1 rounded outline-none border border-blue-500 w-full"
                   />
                 ) : (
-                  <span className="text-[11px] font-mono truncate flex-grow text-gray-800 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white">{item.name}</span>
+                  <>
+                    <span className="text-[11px] font-mono truncate flex-grow text-gray-800 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white">{item.name}</span>
+                    {item.type === 'file' && fileDiagnostics[item.id] > 0 && (
+                      <span className="flex items-center justify-center bg-red-500/10 text-red-500 rounded-full px-1.5 py-0.5 text-[9px] font-bold min-w-[16px]">
+                        {fileDiagnostics[item.id]}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
               {item.type === 'folder' && isExpanded && (

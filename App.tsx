@@ -141,7 +141,8 @@ const App: React.FC = () => {
           setFileSystem(prev => prev.map(f => f.id === msg.fileId ? { ...f, content: msg.content } : f));
         }
       } else if (msg.type === 'cursor_move' || msg.type === 'heartbeat') {
-        if (msg.senderId !== collaborationService.myId) {
+        const senderId = msg.type === 'cursor_move' ? msg.cursor.id : msg.senderId;
+        if (senderId !== collaborationService.myId) {
           const cursor = msg.type === 'cursor_move' ? msg.cursor : {
             id: msg.senderId,
             name: msg.name,

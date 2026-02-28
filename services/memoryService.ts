@@ -39,8 +39,8 @@ export const memoryService = {
         ];
       }
       const messages: Message[] = JSON.parse(data);
-      const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      const recentMessages = messages.filter(m => m.timestamp && m.timestamp > thirtyDaysAgo);
+      const fifteenDaysAgo = Date.now() - 15 * 24 * 60 * 60 * 1000;
+      const recentMessages = messages.filter(m => m.timestamp && m.timestamp > fifteenDaysAgo);
 
       if (recentMessages.length === 0) {
          return [
@@ -59,7 +59,7 @@ export const memoryService = {
 
   saveChatHistory(messages: Message[]) {
     const messagesWithTimestamps = messages.map(m => ({ ...m, timestamp: m.timestamp || Date.now() }));
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesWithTimestamps.slice(-100)));
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesWithTimestamps.slice(-500)));
   },
 
   clearSessionContext() {

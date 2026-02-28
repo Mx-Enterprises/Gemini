@@ -42,11 +42,11 @@ const OrchestrationPanel: React.FC<OrchestrationPanelProps> = ({ files }) => {
       setOrchestration(newOrchestration);
       setIsPlanning(false);
       
-      notificationService.info('Orchestration', 'Plan generated. Ready to execute.');
+      notificationService.add('Orchestration', 'Plan generated. Ready to execute.', 'info');
     } catch (error) {
       console.error('Planning failed', error);
       setIsPlanning(false);
-      notificationService.error('Orchestration', 'Failed to generate plan.');
+      notificationService.add('Orchestration', 'Failed to generate plan.', 'error');
     }
   };
 
@@ -105,7 +105,7 @@ const OrchestrationPanel: React.FC<OrchestrationPanelProps> = ({ files }) => {
       try {
         const finalResult = await orchestrationService.aggregateResults(orchestration.originalRequest, tasks);
         setOrchestration(prev => prev ? { ...prev, status: 'completed', finalResult } : null);
-        notificationService.success('Orchestration', 'All tasks completed successfully.');
+        notificationService.add('Orchestration', 'All tasks completed successfully.', 'success');
       } catch (error) {
         console.error('Aggregation failed', error);
         setOrchestration(prev => prev ? { ...prev, status: 'failed' } : null);

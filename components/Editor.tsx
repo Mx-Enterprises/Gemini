@@ -6,6 +6,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { geminiService } from '../services/geminiService';
 import { collaborationService } from '../services/collaborationService';
+import { lspService } from '../services/lspService';
 import { RemoteCursor } from '../types';
 
 interface EditorError {
@@ -51,9 +52,34 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
   const monaco = useMonaco();
 
   useEffect(() => {
+    lspService.connect();
+    lspService.didOpen(fileId, content);
+    
+    const unsub = lspService.onDiagnostics((id, diagnostics) => {
+      if (id === fileId && monaco && editorRef.current) {
+        const markers = diagnostics.map(d => ({
+          startLineNumber: d.line + 1,
+          startColumn: 1,
+          endLineNumber: d.line + 1,
+          endColumn: 100,
+          message: d.message,
+          severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : 
+                    d.severity === 'warning' ? monaco.MarkerSeverity.Warning : 
+                    monaco.MarkerSeverity.Info
+        }));
+        monaco.editor.setModelMarkers(editorRef.current.getModel(), 'lsp', markers);
+      }
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [fileId, monaco]);
+
+  useEffect(() => {
     if (monaco) {
       // Register AI Completion Provider
-      const provider = monaco.languages.registerCompletionItemProvider('typescript', {
+      const aiProvider = monaco.languages.registerCompletionItemProvider('typescript', {
         triggerCharacters: ['.', ' ', '(', '{'],
         provideCompletionItems: async (model, position) => {
           const codeBefore = model.getValueInRange({
@@ -95,9 +121,64 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
         }
       });
 
-      return () => provider.dispose();
+      // Register LSP Completion Provider
+      const lspProvider = monaco.languages.registerCompletionItemProvider('typescript', {
+        triggerCharacters: ['.', ' '],
+        provideCompletionItems: async (model, position) => {
+          try {
+            const result = await lspService.getCompletions(fileId, position.lineNumber - 1, position.column - 1);
+            if (!result) return { suggestions: [] };
+            
+            return {
+              suggestions: result.map((item: any) => ({
+                label: item.label,
+                kind: item.kind,
+                insertText: item.insertText,
+                insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+                range: {
+                  startLineNumber: position.lineNumber,
+                  startColumn: position.column,
+                  endLineNumber: position.lineNumber,
+                  endColumn: position.column
+                }
+              }))
+            };
+          } catch (e) {
+            return { suggestions: [] };
+          }
+        }
+      });
+
+      // Register LSP Hover Provider
+      const hoverProvider = monaco.languages.registerHoverProvider('typescript', {
+        provideHover: async (model, position) => {
+          try {
+            const result = await lspService.getHover(fileId, position.lineNumber - 1, position.column - 1);
+            if (!result) return null;
+            return {
+              contents: [
+                { value: result.contents.value }
+              ]
+            };
+          } catch (e) {
+            return null;
+          }
+        }
+      });
+
+      return () => {
+        aiProvider.dispose();
+        lspProvider.dispose();
+        hoverProvider.dispose();
+      };
     }
-  }, [monaco, fileName]);
+  }, [monaco, fileName, fileId]);
+
+  const handleEditorChange = (val: string | undefined) => {
+    const newContent = val || '';
+    onChange(newContent);
+    lspService.didChange(fileId, newContent);
+  };
 
   const handleEditorDidMount = (editor: any) => {
     editorRef.current = editor;
@@ -338,7 +419,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
             language="typescript"
             theme="vs-dark"
             value={content}
-            onChange={(val) => onChange(val || '')}
+            onChange={handleEditorChange}
             onMount={handleEditorDidMount}
             options={{
               minimap: { enabled: true },

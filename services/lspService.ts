@@ -1,0 +1,110 @@
+import { FileSystemItem } from '../types';
+
+type Diagnostic = {
+  line: number;
+  message: string;
+  severity: 'error' | 'warning' | 'info';
+};
+
+class LspService {
+  private ws: WebSocket | null = null;
+  private messageId = 1;
+  private pendingRequests = new Map<number, { resolve: (val: any) => void; reject: (err: any) => void }>();
+  private diagnosticsListeners = new Set<(fileId: string, diagnostics: Diagnostic[]) => void>();
+  private fileDiagnostics = new Map<string, Diagnostic[]>();
+
+  connect() {
+    if (this.ws) return;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    this.ws = new WebSocket(`${protocol}//${window.location.host}/lsp`);
+
+    this.ws.onopen = () => {
+      console.log('LSP connected');
+      this.sendRequest('initialize', {}).then(() => {
+        console.log('LSP initialized');
+      });
+    };
+
+    this.ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pendingRequests.has(msg.id)) {
+        const { resolve, reject } = this.pendingRequests.get(msg.id)!;
+        this.pendingRequests.delete(msg.id);
+        if (msg.error) reject(msg.error);
+        else resolve(msg.result);
+      } else if (msg.method === 'textDocument/publishDiagnostics') {
+        const { uri, diagnostics } = msg.params;
+        const fileId = uri.replace('file:///', '');
+        this.fileDiagnostics.set(fileId, diagnostics);
+        this.diagnosticsListeners.forEach(l => l(fileId, diagnostics));
+      }
+    };
+
+    this.ws.onclose = () => {
+      console.log('LSP disconnected');
+      this.ws = null;
+      setTimeout(() => this.connect(), 5000);
+    };
+  }
+
+  onDiagnostics(listener: (fileId: string, diagnostics: Diagnostic[]) => void) {
+    this.diagnosticsListeners.add(listener);
+    return () => this.diagnosticsListeners.delete(listener);
+  }
+
+  getDiagnostics(fileId: string) {
+    return this.fileDiagnostics.get(fileId) || [];
+  }
+
+  private sendRequest(method: string, params: any): Promise<any> {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+        return reject(new Error('LSP not connected'));
+      }
+      const id = this.messageId++;
+      this.pendingRequests.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+    });
+  }
+
+  private sendNotification(method: string, params: any) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ jsonrpc: '2.0', method, params }));
+  }
+
+  didOpen(fileId: string, text: string) {
+    this.sendNotification('textDocument/didOpen', {
+      textDocument: { uri: `file:///${fileId}`, text }
+    });
+  }
+
+  didChange(fileId: string, text: string) {
+    this.sendNotification('textDocument/didChange', {
+      textDocument: { uri: `file:///${fileId}` },
+      contentChanges: [{ text }]
+    });
+  }
+
+  async getCompletions(fileId: string, line: number, character: number) {
+    return this.sendRequest('textDocument/completion', {
+      textDocument: { uri: `file:///${fileId}` },
+      position: { line, character }
+    });
+  }
+
+  async getHover(fileId: string, line: number, character: number) {
+    return this.sendRequest('textDocument/hover', {
+      textDocument: { uri: `file:///${fileId}` },
+      position: { line, character }
+    });
+  }
+
+  async getDefinition(fileId: string, line: number, character: number) {
+    return this.sendRequest('textDocument/definition', {
+      textDocument: { uri: `file:///${fileId}` },
+      position: { line, character }
+    });
+  }
+}
+
+export const lspService = new LspService();
