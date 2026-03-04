@@ -46,6 +46,30 @@ const KernelAuditor: React.FC<KernelAuditorProps> = ({ persona }) => {
           </div>
       </div>
 
+      <div className="bg-gray-200 dark:bg-[#252526] p-4 rounded-xl border border-emerald-500/20 shadow-lg mb-6">
+          <div className="flex justify-between items-center mb-4">
+              <div className="text-[9px] font-bold text-gray-500 dark:text-[#858585] uppercase tracking-widest flex items-center gap-2">
+                  <Zap size={12} className="text-emerald-400" /> Neural Load Distribution
+              </div>
+              <span className="text-[10px] text-emerald-400 font-black">SYSTEM_STABLE</span>
+          </div>
+          <div className="flex items-end gap-1 h-12">
+              {[40, 65, 30, 85, 45, 90, 55, 70, 35, 60, 80, 50, 95, 40, 75].map((h, i) => (
+                  <div key={i} className="flex-1 bg-emerald-500/20 rounded-t-sm relative group">
+                      <div 
+                        className="absolute bottom-0 left-0 right-0 bg-emerald-500 rounded-t-sm transition-all duration-1000" 
+                        style={{ height: `${h}%` }} 
+                      />
+                  </div>
+              ))}
+          </div>
+          <div className="flex justify-between mt-2">
+              <span className="text-[8px] text-[#555]">00:00</span>
+              <span className="text-[8px] text-[#555]">REAL-TIME_TELEMETRY</span>
+              <span className="text-[8px] text-[#555]">NOW</span>
+          </div>
+      </div>
+
       <div className="flex-grow flex flex-col min-h-0 bg-white dark:bg-black rounded-xl border border-gray-200 dark:border-white/5 overflow-hidden shadow-2xl">
           <div className="p-3 bg-gray-100 dark:bg-[#111] border-b border-gray-200 dark:border-white/10 flex justify-between items-center px-4">
               <div className="flex items-center gap-2">

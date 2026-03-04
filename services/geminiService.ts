@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob, HarmCategory, HarmBlockThreshold, ThinkingLevel } from "@google/genai";
 import { memoryService } from "./memoryService";
 import { loggerService } from "./loggerService";
-import { File, ChatPersona, Message, BillableItem, Invoice } from "../types";
+import { File, ChatPersona, Message, BillableItem, Invoice, AIConfig } from "../types";
 
 // Helper to ensure we get the latest key, checking multiple sources
 const getApiKey = () => {
@@ -54,22 +54,38 @@ const SAFETY_SETTINGS = [
 
 export const geminiService = {
   async generateContent(prompt: string, persona: ChatPersona = 'engineer', contextFiles: File[] = []): Promise<string> {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      loggerService.warn('System', 'API Key missing. Skipping AI generation.');
+      return '';
+    }
+
     const ai = getAI();
     const systemInstruction = memoryService.getSystemPrompt(contextFiles, persona);
     
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        systemInstruction,
-        safetySettings: SAFETY_SETTINGS
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: prompt,
+        config: {
+          systemInstruction,
+          safetySettings: SAFETY_SETTINGS
+        }
+      });
+      return response.text || '';
+    } catch (error: any) {
+      if (error.message?.includes('API keys are not supported') || error.status === 401) {
+        loggerService.error('System', 'Authentication failed. Please check your API key.');
+        return '';
       }
-    });
-    
-    return response.text || '';
+      throw error;
+    }
   },
 
   async generateVideo(prompt: string): Promise<string> {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     let operation = await ai.models.generateVideos({
       model: 'veo-3.1-fast-generate-preview',
@@ -100,6 +116,12 @@ export const geminiService = {
     onClose?: () => void;
     onError?: (e: Error) => void;
   }, persona: ChatPersona = 'engineer', voiceOverride?: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        if (callbacks.onError) callbacks.onError(new Error('API Key missing'));
+        return Promise.reject('API Key missing');
+    }
+
     const ai = getAI();
     const voiceName = voiceOverride || personaToVoice[persona] || 'Zephyr';
     
@@ -145,7 +167,13 @@ export const geminiService = {
     });
   },
 
-  async *chatStream(message: string, projectFiles: File[], persona: ChatPersona = 'engineer', useThinking: boolean = false, modelType: 'pro' | 'lite' | 'search' = 'pro') {
+  async *chatStream(message: string, projectFiles: File[], persona: ChatPersona = 'engineer', useThinking: boolean = false, modelType: 'pro' | 'lite' | 'search' = 'pro', aiConfig?: AIConfig) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      loggerService.warn('System', 'API Key missing. Skipping AI generation.');
+      return;
+    }
+
     const ai = getAI();
     let model = 'gemini-3.1-pro-preview';
     if (modelType === 'lite') model = 'gemini-3.1-flash-lite-preview';
@@ -153,7 +181,10 @@ export const geminiService = {
 
     const config: any = {
       systemInstruction: memoryService.getSystemPrompt(projectFiles, persona),
-      safetySettings: SAFETY_SETTINGS
+      safetySettings: SAFETY_SETTINGS,
+      temperature: aiConfig?.temperature,
+      topK: aiConfig?.topK,
+      topP: aiConfig?.topP
     };
 
     if (useThinking) {
@@ -176,6 +207,9 @@ export const geminiService = {
   },
 
   async generateInvoicesFromBillables(items: BillableItem[]): Promise<Invoice[]> {
+    const apiKey = getApiKey();
+    if (!apiKey) return [];
+
     const ai = getAI();
     const prompt = `Group these billable items by client and generate formal invoice objects: ${JSON.stringify(items)}`;
     const response = await ai.models.generateContent({
@@ -214,6 +248,9 @@ export const geminiService = {
   },
 
   async boardDebate(prompt: string, personas: ChatPersona[]): Promise<string> {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const system = `You are presiding over a Neural Boardroom with ${personas.join(', ')}. Reach consensus on: ${prompt}`;
     const response = await ai.models.generateContent({
@@ -228,6 +265,9 @@ export const geminiService = {
   },
 
   async multiSpeakerSpeech(text: string, speakers: { name: string; persona: ChatPersona }[]) {
+    const apiKey = getApiKey();
+    if (!apiKey) return;
+
     const ai = getAI();
     
     // Gemini multi-speaker TTS requires exactly 2 speakers.
@@ -258,6 +298,9 @@ export const geminiService = {
   },
 
   async transcribeAudio(audioBase64: string, mimeType: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -268,6 +311,9 @@ export const geminiService = {
   },
 
   async textToSpeech(text: string, persona: ChatPersona = 'engineer', voiceOverride?: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return;
+
     const ai = getAI();
     const voiceName = voiceOverride || personaToVoice[persona] || 'Kore';
     const response = await ai.models.generateContent({
@@ -284,6 +330,9 @@ export const geminiService = {
   },
 
   async dictateCode(audioBase64: string, mimeType: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -294,6 +343,9 @@ export const geminiService = {
   },
 
   async analyzeMedia(mediaBase64: string, mimeType: string, prompt: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -304,6 +356,9 @@ export const geminiService = {
   },
 
   async generateImagePro(prompt: string, size: '1K' | '2K' | '4K' = '1K', aspectRatio: "1:1" | "3:4" | "4:3" | "9:16" | "16:9" = "1:1") {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-image-preview',
@@ -319,6 +374,9 @@ export const geminiService = {
   },
 
   async editImage(imageData: string, prompt: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash-image',
@@ -331,6 +389,9 @@ export const geminiService = {
   },
 
   async quickRefactor(code: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return code;
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -341,6 +402,9 @@ export const geminiService = {
   },
 
   async completeCode(codeBeforeCursor: string, codeAfterCursor: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -358,6 +422,9 @@ Return ONLY the code that should be inserted at the cursor position. Do not incl
   },
 
   async detectErrors(code: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return [];
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -392,6 +459,9 @@ ${code}`,
   },
 
   async suggestRefactoringOpportunities(code: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return [];
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -434,6 +504,9 @@ ${code}`,
   },
 
   async explainCode(code: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return "API Key missing. Please select a key via the AI Studio interface.";
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -449,6 +522,9 @@ ${code}`,
   },
 
   async generateCodeFromPrompt(prompt: string, context: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -463,6 +539,9 @@ Return ONLY the generated code. Do not include any markdown formatting or explan
   },
 
   async generateUnitTests(code: string, fileName: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -473,6 +552,9 @@ Return ONLY the generated code. Do not include any markdown formatting or explan
   },
 
   async generateCommitMessage(code: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -483,6 +565,9 @@ Return ONLY the generated code. Do not include any markdown formatting or explan
   },
 
   async fastResponse(prompt: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return '';
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-flash-lite-latest',
@@ -493,6 +578,9 @@ Return ONLY the generated code. Do not include any markdown formatting or explan
   },
 
   async searchGrounding(query: string) {
+    const apiKey = getApiKey();
+    if (!apiKey) return { text: '', sources: [] };
+
     const ai = getAI();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',

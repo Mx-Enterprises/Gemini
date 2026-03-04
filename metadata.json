@@ -1,5 +1,7 @@
 {
-  "name": "The Master Chief",
+  "name": "The Master Chief 2.0",
   "description": "A technical guide and interactive demonstration of the Language Server Protocol (LSP), featuring a Node.js server implementation for lifecycle management.",
-  "requestFramePermissions": ["microphone"]
+  "requestFramePermissions": [
+    "microphone"
+  ]
 }

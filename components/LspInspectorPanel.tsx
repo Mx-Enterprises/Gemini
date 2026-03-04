@@ -1,19 +1,78 @@
+
 import React, { useState, useEffect, useRef } from 'react';
-import { Activity, ArrowDown, ArrowUp, Trash2, Search, Filter, XCircle } from 'lucide-react';
+import { 
+  Terminal, 
+  ArrowRight, 
+  ArrowLeft, 
+  Trash2, 
+  Search, 
+  Filter, 
+  ChevronDown, 
+  ChevronUp, 
+  Cpu, 
+  Zap, 
+  Activity, 
+  ShieldCheck, 
+  AlertCircle, 
+  CheckCircle2, 
+  Clock, 
+  ArrowUpRight, 
+  MessageSquare, 
+  Calendar, 
+  MoreHorizontal, 
+  Sparkles, 
+  Loader2, 
+  Workflow, 
+  Brain, 
+  Target, 
+  Users, 
+  TrendingUp, 
+  ShieldAlert, 
+  Skull, 
+  Palette, 
+  Beaker, 
+  Container, 
+  BookOpen, 
+  X, 
+  Mic, 
+  MicOff, 
+  Paperclip, 
+  FileImage, 
+  FileVideo, 
+  BrainCircuit, 
+  History, 
+  Download, 
+  Copy, 
+  Check, 
+  ChevronRight, 
+  ZapOff, 
+  Calculator, 
+  FileText, 
+  User, 
+  Mail, 
+  Phone, 
+  Smartphone, 
+  Radio, 
+  Waves, 
+  VolumeX, 
+  Briefcase, 
+  Scale, 
+  UserCheck, 
+  HardHat 
+} from 'lucide-react';
 import { lspService, LspMessageLog } from '../services/lspService';
 
 const LspInspectorPanel: React.FC = () => {
   const [logs, setLogs] = useState<LspMessageLog[]>([]);
   const [filter, setFilter] = useState('');
-  const [showIn, setShowIn] = useState(true);
-  const [showOut, setShowOut] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const unsub = lspService.onLogUpdate((newLogs) => {
-      setLogs([...newLogs]);
+    const unsubscribe = lspService.onLogUpdate((newLogs) => {
+      setLogs(newLogs);
     });
-    return () => { unsub(); };
+    return () => { unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -22,92 +81,75 @@ const LspInspectorPanel: React.FC = () => {
     }
   }, [logs]);
 
-  const filteredLogs = logs.filter(log => {
-    if (!showIn && log.direction === 'in') return false;
-    if (!showOut && log.direction === 'out') return false;
-    if (filter) {
-      const searchStr = JSON.stringify(log.message).toLowerCase();
-      return searchStr.includes(filter.toLowerCase());
-    }
-    return true;
-  });
+  const filteredLogs = logs.filter(log => 
+    JSON.stringify(log.message).toLowerCase().includes(filter.toLowerCase())
+  );
 
   return (
-    <div className="flex flex-col h-full bg-gray-100 dark:bg-[#1a1a1a] overflow-hidden font-mono select-none">
-      <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-white/10">
-        <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-500 flex items-center gap-3">
-          <Activity size={16} /> LSP Inspector
+    <div className="flex flex-col h-full bg-white dark:bg-[#1e1e1e] border-l border-gray-200 dark:border-[#333] w-full max-w-md p-4 overflow-hidden">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-gray-500 dark:text-[#969696] flex items-center gap-2">
+          <Activity size={14} className="text-emerald-400" /> LSP Inspector
         </h2>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center bg-white dark:bg-[#252526] rounded border border-gray-200 dark:border-white/10 px-2 py-1">
-            <Search size={12} className="text-gray-400 mr-2" />
-            <input 
-              type="text" 
-              placeholder="Filter messages..." 
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="bg-transparent border-none outline-none text-[10px] text-gray-800 dark:text-gray-200 w-32"
-            />
-          </div>
-          <div className="flex items-center gap-1 bg-white dark:bg-[#252526] rounded border border-gray-200 dark:border-white/10 p-0.5">
-            <button 
-              onClick={() => setShowIn(!showIn)}
-              className={`p-1 rounded ${showIn ? 'bg-blue-500/20 text-blue-400' : 'text-gray-500 hover:text-gray-300'}`}
-              title="Toggle Incoming"
-            >
-              <ArrowDown size={12} />
-            </button>
-            <button 
-              onClick={() => setShowOut(!showOut)}
-              className={`p-1 rounded ${showOut ? 'bg-emerald-500/20 text-emerald-400' : 'text-gray-500 hover:text-gray-300'}`}
-              title="Toggle Outgoing"
-            >
-              <ArrowUp size={12} />
-            </button>
-          </div>
-          <button 
-            onClick={() => lspService.clearLogs()}
-            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all"
-            title="Clear Logs"
-          >
-            <XCircle size={14} />
-          </button>
-        </div>
+        <button 
+          onClick={() => lspService.clearLogs()}
+          className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/5 rounded text-gray-500 hover:text-rose-400 transition-colors"
+        >
+          <Trash2 size={14} />
+        </button>
       </div>
 
-      <div className="flex-grow overflow-y-auto p-4 custom-scrollbar" ref={scrollRef}>
-        {filteredLogs.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-gray-500 text-[10px] uppercase tracking-widest">
-            No LSP messages recorded
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredLogs.map((log) => (
-              <div key={log.id} className={`p-3 rounded-lg border ${log.direction === 'in' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-emerald-500/5 border-emerald-500/20'}`}>
-                <div className="flex justify-between items-center mb-2">
-                  <div className="flex items-center gap-2">
-                    {log.direction === 'in' ? (
-                      <span className="flex items-center gap-1 text-[9px] font-bold text-blue-400 uppercase tracking-wider">
-                        <ArrowDown size={10} /> IN (Server → Client)
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 uppercase tracking-wider">
-                        <ArrowUp size={10} /> OUT (Client → Server)
-                      </span>
-                    )}
-                    <span className="text-[9px] text-gray-500">
-                      {new Date(log.timestamp).toISOString().split('T')[1].slice(0, -1)}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-bold text-gray-300">
-                    {log.message.method || (log.message.result ? 'response' : 'unknown')}
+      <div className="mb-4 relative">
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input 
+          type="text" 
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter JSON-RPC messages..."
+          className="w-full bg-gray-100 dark:bg-[#252526] border border-gray-200 dark:border-[#333] rounded-lg pl-9 pr-4 py-2 text-xs outline-none focus:border-emerald-500 transition-colors"
+        />
+      </div>
+
+      <div ref={scrollRef} className="flex-grow overflow-y-auto custom-scrollbar space-y-2 pr-1">
+        {filteredLogs.map((log) => (
+          <div key={log.id} className="border border-gray-200 dark:border-[#333] rounded-lg overflow-hidden bg-gray-50 dark:bg-[#252526] transition-all hover:border-emerald-500/30">
+            <button 
+              onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
+              className="w-full flex items-center gap-3 p-2 text-left hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+            >
+              <div className={`p-1 rounded ${log.direction === 'out' ? 'bg-blue-500/10 text-blue-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                {log.direction === 'out' ? <ArrowRight size={12} /> : <ArrowLeft size={12} />}
+              </div>
+              <div className="flex-grow min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-widest truncate">
+                    {log.message.method || (log.message.id ? 'Response' : 'Notification')}
+                  </span>
+                  <span className="text-[8px] text-gray-400 font-mono">
+                    {new Date(log.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
-                <pre className="text-[10px] text-gray-400 overflow-x-auto custom-scrollbar p-2 bg-black/20 rounded">
+                {log.message.id && (
+                  <div className="text-[8px] text-gray-500 font-mono mt-0.5">ID: {log.message.id}</div>
+                )}
+              </div>
+              {expandedId === log.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+            
+            {expandedId === log.id && (
+              <div className="p-3 bg-gray-100 dark:bg-black/20 border-t border-gray-200 dark:border-[#333] overflow-x-auto custom-scrollbar">
+                <pre className="text-[10px] font-mono text-gray-700 dark:text-[#cccccc] leading-relaxed">
                   {JSON.stringify(log.message, null, 2)}
                 </pre>
               </div>
-            ))}
+            )}
+          </div>
+        ))}
+
+        {filteredLogs.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-12 text-center opacity-30">
+            <Activity size={32} className="text-gray-400 mb-2" />
+            <p className="text-[10px] font-bold uppercase tracking-widest">No messages captured</p>
           </div>
         )}
       </div>

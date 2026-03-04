@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import { geminiService } from '../services/geminiService';
 import { collaborationService } from '../services/collaborationService';
 import { lspService } from '../services/lspService';
+import { notificationService } from '../services/notificationService';
 import { RemoteCursor } from '../types';
 
 interface EditorError {
@@ -28,9 +29,25 @@ interface EditorProps {
   fileName: string;
   fileId: string;
   remoteCursors: RemoteCursor[];
+  openFiles: any[];
+  activeFileId: string;
+  onSelectFile: (id: string) => void;
+  onCloseFile: (id: string) => void;
+  onCursorChange?: (line: number, ch: number) => void;
 }
 
-const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, remoteCursors }) => {
+const Editor: React.FC<EditorProps> = ({ 
+  content, 
+  onChange, 
+  fileName, 
+  fileId, 
+  remoteCursors,
+  openFiles,
+  activeFileId,
+  onSelectFile,
+  onCloseFile,
+  onCursorChange
+}) => {
   const [isRefactoring, setIsRefactoring] = useState(false);
   const [isGeneratingTests, setIsGeneratingTests] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -212,6 +229,7 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
     editorRef.current = editor;
     editor.onDidChangeCursorPosition((e: any) => {
       collaborationService.broadcastCursor(fileId, e.position.lineNumber, e.position.column);
+      if (onCursorChange) onCursorChange(e.position.lineNumber, e.position.column);
     });
   };
 
@@ -374,14 +392,37 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
 
   return (
     <div className="flex-grow flex flex-col h-full bg-white dark:bg-[#1e1e1e] relative group overflow-hidden">
+      {/* Tab Bar */}
       <div className="flex bg-gray-100 dark:bg-[#252526] h-9 border-b border-gray-200 dark:border-[#2b2b2b] items-center overflow-x-auto no-scrollbar">
-        <div className="flex h-full items-center bg-white dark:bg-[#1e1e1e] px-3 border-r border-gray-200 dark:border-[#2b2b2b] min-w-[120px] max-w-[200px] border-t-2 border-t-blue-500 dark:border-t-[#007acc] gap-2">
-          <FileCode size={14} className="text-blue-400 flex-shrink-0" />
-          <span className="text-[11px] text-gray-800 dark:text-[#e1e1e1] truncate font-medium">{fileName}</span>
-          <button className="ml-auto p-0.5 hover:bg-gray-200 dark:hover:bg-[#3c3c3c] rounded-sm text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white">
-            <X size={12} />
-          </button>
-        </div>
+        {openFiles.map((file) => (
+          <div 
+            key={file.id}
+            onClick={() => onSelectFile(file.id)}
+            className={`flex h-full items-center px-3 border-r border-gray-200 dark:border-[#2b2b2b] min-w-[120px] max-w-[200px] cursor-pointer transition-all relative group/tab ${
+              activeFileId === file.id 
+                ? 'bg-white dark:bg-[#1e1e1e] border-t-2 border-t-blue-500 dark:border-t-[#007acc]' 
+                : 'hover:bg-gray-200 dark:hover:bg-[#2d2d2d] opacity-70 hover:opacity-100'
+            }`}
+          >
+            <FileCode size={14} className={`${activeFileId === file.id ? 'text-blue-400' : 'text-gray-500'} flex-shrink-0 mr-2`} />
+            <span className={`text-[11px] truncate font-medium ${
+              activeFileId === file.id ? 'text-gray-800 dark:text-[#e1e1e1]' : 'text-gray-500 dark:text-[#858585]'
+            }`}>
+              {file.name}
+            </span>
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                onCloseFile(file.id);
+              }}
+              className={`ml-2 p-0.5 rounded-sm transition-opacity ${
+                activeFileId === file.id ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100'
+              } hover:bg-gray-200 dark:hover:bg-[#3c3c3c] text-gray-500 dark:text-[#858585] hover:text-gray-800 dark:hover:text-white`}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        ))}
       </div>
 
       <div className="flex bg-gray-50 dark:bg-[#1e1e1e] px-4 py-1.5 border-b border-gray-200 dark:border-[#2b2b2b] justify-between items-center z-10">
@@ -417,6 +458,15 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
           >
             {isRecording ? <MicOff size={11} /> : <Mic size={11} />}
             {isRecording ? 'STOP' : 'DICTATE'}
+          </button>
+          <button 
+            onClick={() => setShowPromptInput(!showPromptInput)}
+            disabled={isGeneratingCode}
+            className="h-6 bg-gray-200 dark:bg-[#3c3c3c] hover:bg-gray-300 dark:hover:bg-[#4c4c4c] text-gray-800 dark:text-white px-2.5 rounded text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 border border-gray-300 dark:border-[#555]"
+            title="Generate Code from Prompt"
+          >
+            <Wand2 size={11} className="text-purple-400" />
+            GENERATE
           </button>
           <button 
             onClick={handleExplainCode}
@@ -505,20 +555,20 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
         </div>
 
         {showAiPanel && (
-          <div className="w-80 h-full bg-gray-50 dark:bg-[#252526] border-l border-gray-200 dark:border-[#2b2b2b] flex flex-col animate-in slide-in-from-right-full duration-300">
-            <div className="p-3 border-b border-gray-200 dark:border-[#2b2b2b] flex items-center justify-between bg-white dark:bg-[#1e1e1e]">
+          <div className="w-80 h-full glass-panel border-l border-gray-200 dark:border-[#2b2b2b] flex flex-col animate-in slide-in-from-right-full duration-300 z-20">
+            <div className="p-3 border-b border-gray-200 dark:border-[#2b2b2b] flex items-center justify-between bg-white/50 dark:bg-[#1e1e1e]/50 backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <Sparkles size={14} className="text-blue-400" />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-gray-800 dark:text-white">
                   {showAiPanel === 'explanation' ? 'Code Explanation' : 'Refactor Suggestions'}
                 </span>
               </div>
-              <button onClick={() => setShowAiPanel(null)} className="text-gray-500 hover:text-gray-800 dark:hover:text-white">
+              <button onClick={() => setShowAiPanel(null)} className="text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors">
                 <X size={14} />
               </button>
             </div>
             
-            <div className="flex-grow overflow-y-auto p-4 custom-scrollbar">
+            <div className="flex-grow overflow-y-auto p-4 custom-scrollbar bg-white/30 dark:bg-black/20">
               {showAiPanel === 'explanation' ? (
                 isExplaining ? (
                   <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3">
@@ -539,19 +589,22 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
                     </div>
                   ) : refactorOpportunities.length > 0 ? (
                     refactorOpportunities.map((opp, i) => (
-                      <div key={i} className="bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#3c3c3c] rounded-lg p-3 space-y-2">
+                      <div key={i} className="bg-white/80 dark:bg-[#1e1e1e]/80 border border-gray-200 dark:border-[#3c3c3c] rounded-lg p-3 space-y-2 shadow-sm hover:shadow-md transition-shadow">
                         <h4 className="text-[11px] font-bold text-blue-400 uppercase">{opp.title}</h4>
                         <p className="text-[10px] text-gray-500 dark:text-[#aaa] leading-relaxed">{opp.description}</p>
                         <div className="flex gap-2 pt-2">
                           <button 
                             onClick={() => handleApplyRefactor(opp.refactoredCode)}
-                            className="flex-grow bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-bold py-1.5 rounded flex items-center justify-center gap-1.5"
+                            className="flex-grow bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-bold py-1.5 rounded flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95"
                           >
                             <Check size={10} /> APPLY
                           </button>
                           <button 
-                            onClick={() => navigator.clipboard.writeText(opp.refactoredCode)}
-                            className="bg-gray-200 dark:bg-[#3c3c3c] hover:bg-gray-300 dark:hover:bg-[#4c4c4c] text-gray-700 dark:text-white text-[9px] font-bold px-3 rounded flex items-center justify-center"
+                            onClick={() => {
+                                navigator.clipboard.writeText(opp.refactoredCode);
+                                notificationService.add('Copied', 'Refactored code copied to clipboard.', 'success');
+                            }}
+                            className="bg-gray-200 dark:bg-[#3c3c3c] hover:bg-gray-300 dark:hover:bg-[#4c4c4c] text-gray-700 dark:text-white text-[9px] font-bold px-3 rounded flex items-center justify-center transition-all"
                           >
                             <Copy size={10} />
                           </button>

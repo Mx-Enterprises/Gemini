@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Briefcase, Calculator, TrendingUp, Scale, Users, Plus, Download, Send, Search, ShieldCheck, Mail, DollarSign, PieChart, FileText, Check, Loader2, ArrowRight } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
+import { notificationService } from '../services/notificationService';
 // Removed Transaction from imports as it is not exported from types and is unused in this component.
 import { Invoice, Lead, BillableItem } from '../types';
 
@@ -81,6 +82,22 @@ const BusinessSuite: React.FC = () => {
         console.error("Auto Invoice Failed", e);
     } finally {
         setProcessingInvoices(false);
+    }
+  };
+
+  const [isHandoverGenerating, setIsHandoverGenerating] = useState(false);
+
+  const handleHandoverProtocol = async () => {
+    setIsHandoverGenerating(true);
+    try {
+      const prompt = "Generate a comprehensive 'Neural Handover Protocol' report for this project. Include architecture summary, key clusters, and future roadmap. Format as professional markdown.";
+      const report = await geminiService.generateContent(prompt, 'architect');
+      setAiResponse(report);
+      notificationService.add('Handover Protocol', 'Project handover report generated successfully.', 'success');
+    } catch (e) {
+      notificationService.add('Handover Failed', 'Could not generate report.', 'error');
+    } finally {
+      setIsHandoverGenerating(false);
     }
   };
 
@@ -341,6 +358,14 @@ const BusinessSuite: React.FC = () => {
           className={`flex-1 py-1.5 text-[10px] font-bold rounded-md transition-all flex items-center justify-center gap-2 ${activeTab === 'legal' ? 'bg-[#37373d] text-white border border-[#444]' : 'text-[#858585] hover:text-white'}`}
         >
           <Scale size={12} /> LEGAL
+        </button>
+        <button 
+          onClick={handleHandoverProtocol}
+          disabled={isHandoverGenerating}
+          className={`flex-1 py-1.5 text-[10px] font-bold rounded-md transition-all flex items-center justify-center gap-2 ${isHandoverGenerating ? 'bg-emerald-600/20 text-emerald-400' : 'text-emerald-400 hover:bg-emerald-500/10'}`}
+        >
+          {isHandoverGenerating ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
+          HANDOVER
         </button>
       </div>
 

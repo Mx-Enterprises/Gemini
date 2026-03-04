@@ -4,7 +4,8 @@ import { Send, Globe, Zap, Volume2, Trash2, Cpu, Sparkles, ChevronDown, ChevronU
 import { geminiService, playPCM, encode, decode, decodeAudioData } from '../services/geminiService';
 import { memoryService } from '../services/memoryService';
 import { loggerService } from '../services/loggerService';
-import { Message, File, ChatPersona } from '../types';
+import { notificationService } from '../services/notificationService';
+import { Message, File, ChatPersona, AIConfig } from '../types';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -21,6 +22,8 @@ interface ChatPanelProps {
   setIsThinking: React.Dispatch<React.SetStateAction<boolean>>;
   input: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
+  activeFileContent?: string;
+  cursorPosition?: { line: number; ch: number };
 }
 
 const ChatPanel: React.FC<ChatPanelProps> = ({ 
@@ -35,11 +38,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   isThinking,
   setIsThinking,
   input,
-  setInput
+  setInput,
+  activeFileContent,
+  cursorPosition
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [isAutoTalkback, setIsAutoTalkback] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AIConfig>({
+    temperature: 0.7,
+    topK: 40,
+    topP: 0.95
+  });
   
   // Turn-based Voice (Transcription)
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
@@ -277,6 +288,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
   const handleSend = async () => {
     if ((!input.trim() && !attachedMedia) || loading) return;
+
+    let contextualPrompt = input;
+    if (activeFileContent && cursorPosition) {
+        contextualPrompt = `[CONTEXT: ACTIVE_FILE_CONTENT]
+${activeFileContent}
+
+[CONTEXT: CURSOR_POSITION]
+Line: ${cursorPosition.line}, Column: ${cursorPosition.ch}
+
+[USER_REQUEST]
+${input}`;
+    }
+
     const userMsg: Message = { 
       id: Date.now().toString(), 
       role: 'user', 
@@ -299,17 +323,17 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     setMessages(prev => [...prev, assistantMsg]);
     try {
       if (attachedMedia) {
-        const result = await geminiService.analyzeMedia(attachedMedia.data.split(',')[1], attachedMedia.mimeType, input || "Analyze this media.");
+        const result = await geminiService.analyzeMedia(attachedMedia.data.split(',')[1], attachedMedia.mimeType, contextualPrompt || "Analyze this media.");
         setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: result || '', isStreaming: false } : m));
         setAttachedMedia(null);
       } else if (mode === 'search') {
-        const searchResult = await geminiService.searchGrounding(input);
+        const searchResult = await geminiService.searchGrounding(contextualPrompt);
         setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: searchResult.text, groundingUrls: searchResult.sources, isStreaming: false } : m));
       } else if (mode === 'fast') {
-        const text = await geminiService.fastResponse(input);
+        const text = await geminiService.fastResponse(contextualPrompt);
         setMessages(prev => prev.map(m => m.id === assistantMsgId ? { ...m, content: text || '', isStreaming: false } : m));
       } else {
-        const stream = geminiService.chatStream(input, projectFiles, persona, isThinking, mode === 'normal' ? 'pro' : 'lite');
+        const stream = geminiService.chatStream(contextualPrompt, projectFiles, persona, isThinking, mode === 'normal' ? 'pro' : 'lite', aiConfig);
         let fullText = '';
         let thought = '';
         for await (const chunk of stream) {
@@ -399,28 +423,76 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             >
               <Globe size={12} /> SEARCH
             </button>
+            <button 
+              onClick={() => setShowSettings(!showSettings)}
+              className={`p-1.5 rounded-md border transition-all flex items-center gap-1.5 text-[9px] font-bold ${showSettings ? 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-500 dark:text-orange-400' : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white'}`}
+            >
+              <Cpu size={12} /> CONFIG
+            </button>
             <button onClick={handlePurgeHistory} className="text-gray-500 dark:text-[#858585] hover:text-gray-900 dark:hover:text-white transition-colors p-1">
               <Trash2 size={14} />
             </button>
           </div>
         </div>
+
+        {showSettings && (
+          <div className="px-3 pb-3 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <label className="text-[8px] font-bold text-gray-500 uppercase tracking-tighter">Temp: {aiConfig.temperature}</label>
+                <input 
+                  type="range" min="0" max="2" step="0.1" 
+                  value={aiConfig.temperature} 
+                  onChange={(e) => setAiConfig(prev => ({ ...prev, temperature: parseFloat(e.target.value) }))}
+                  className="w-full h-1 bg-gray-300 dark:bg-[#333] rounded-lg appearance-none cursor-pointer accent-orange-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[8px] font-bold text-gray-500 uppercase tracking-tighter">Top K: {aiConfig.topK}</label>
+                <input 
+                  type="range" min="1" max="100" step="1" 
+                  value={aiConfig.topK} 
+                  onChange={(e) => setAiConfig(prev => ({ ...prev, topK: parseInt(e.target.value) }))}
+                  className="w-full h-1 bg-gray-300 dark:bg-[#333] rounded-lg appearance-none cursor-pointer accent-orange-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[8px] font-bold text-gray-500 uppercase tracking-tighter">Top P: {aiConfig.topP}</label>
+                <input 
+                  type="range" min="0" max="1" step="0.05" 
+                  value={aiConfig.topP} 
+                  onChange={(e) => setAiConfig(prev => ({ ...prev, topP: parseFloat(e.target.value) }))}
+                  className="w-full h-1 bg-gray-300 dark:bg-[#333] rounded-lg appearance-none cursor-pointer accent-orange-500"
+                />
+              </div>
+            </div>
+            {activeFileContent && (
+              <div className="flex items-center gap-2 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded text-[8px] font-bold text-blue-400 uppercase tracking-widest">
+                <Terminal size={10} /> Context Active: {cursorPosition?.line}:{cursorPosition?.ch}
+              </div>
+            )}
+          </div>
+        )}
         
-        <div className="flex overflow-x-auto gap-1 pb-1 custom-scrollbar no-scrollbar">
-          {team.map(agent => (
-            <button 
-              key={agent.id}
-              onClick={() => setPersona(agent.id)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-md transition-all flex items-center gap-2 text-[10px] font-bold border ${
-                persona === agent.id 
-                  ? (agent.id === 'root' ? 'bg-gray-900 text-white dark:bg-white dark:text-black border-gray-900 dark:border-white' : 'bg-black/10 dark:bg-white/10 border-black/20 dark:border-white/40 text-gray-900 dark:text-white')
-                  : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-800 dark:hover:text-[#cccccc]'
-              }`}
-            >
-              <span className={agent.id === 'root' && persona === 'root' ? 'text-black' : agent.color}>{agent.icon}</span>
-              {agent.label.toUpperCase()}
-            </button>
-          ))}
-        </div>
+          <div className="flex overflow-x-auto gap-1 pb-1 custom-scrollbar no-scrollbar">
+            {team.map(agent => (
+              <button 
+                key={agent.id}
+                onClick={() => {
+                  setPersona(agent.id);
+                  notificationService.add('System', `Neural Link established with ${agent.label}`, 'ai');
+                }}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-md transition-all flex items-center gap-2 text-[10px] font-bold border group/agent ${
+                  persona === agent.id 
+                    ? (agent.id === 'root' ? 'bg-gray-900 text-white dark:bg-white dark:text-black border-gray-900 dark:border-white shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'bg-black/10 dark:bg-white/10 border-black/20 dark:border-white/40 text-gray-900 dark:text-white shadow-lg')
+                    : 'bg-gray-300 dark:bg-[#2d2d30] border-transparent text-gray-600 dark:text-[#858585] hover:text-gray-800 dark:hover:text-[#cccccc] hover:border-gray-400 dark:hover:border-[#444]'
+                }`}
+              >
+                <span className={`transition-transform duration-300 group-hover/agent:scale-125 ${agent.id === 'root' && persona === 'root' ? 'text-black' : agent.color}`}>{agent.icon}</span>
+                {agent.label.toUpperCase()}
+              </button>
+            ))}
+          </div>
       </div>
 
       <div ref={scrollRef} className={`flex-grow min-h-0 overflow-y-auto p-4 space-y-6 scroll-smooth custom-scrollbar relative transition-all ${isRootActive ? 'bg-black/90 dark:bg-black/80' : 'bg-gray-200/50 dark:bg-[#1e1e1e]/50'}`}>
@@ -567,6 +639,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                   </div>
                 </button>
               ))}
+            </div>
+          )}
+
+          {attachedMedia && (
+            <div className="flex items-center gap-2 p-2 bg-gray-200 dark:bg-[#2d2d30] border border-gray-300 dark:border-[#333] rounded-lg mb-2 w-fit">
+              {attachedMedia.mimeType.startsWith('image/') ? <FileImage size={14} className="text-blue-400" /> : <FileVideo size={14} className="text-purple-400" />}
+              <span className="text-[10px] font-bold text-gray-700 dark:text-[#cccccc] truncate max-w-[150px]">{attachedMedia.name}</span>
+              <button onClick={() => setAttachedMedia(null)} className="text-gray-500 hover:text-rose-500 transition-colors">
+                <X size={14} />
+              </button>
             </div>
           )}
 

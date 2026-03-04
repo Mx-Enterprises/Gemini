@@ -1,6 +1,6 @@
 
 import React, { useMemo } from 'react';
-import { LayoutGrid, FileCode, Folder, ChevronRight, Zap, Target } from 'lucide-react';
+import { LayoutGrid, FileCode, Folder, ChevronRight, Zap, Target, BookOpen } from 'lucide-react';
 import { FileSystemItem } from '../types';
 
 interface BlueprintPanelProps {
@@ -65,6 +65,22 @@ const BlueprintPanel: React.FC<BlueprintPanelProps> = ({ files, onSelectFile }) 
       </div>
 
       <div className="flex-grow overflow-y-auto custom-scrollbar pr-2 pb-20">
+        <div className="bg-[#252526] border border-[#333] rounded-2xl p-4 mb-6">
+          <h3 className="text-[10px] font-bold text-white uppercase tracking-widest mb-2 flex items-center gap-2">
+            <Zap size={12} className="text-blue-400" /> How to use Synapse
+          </h3>
+          <p className="text-[10px] text-[#858585] leading-relaxed">
+            The Synapse Blueprint visualizes your project's neural architecture. 
+            <br/><br/>
+            • <b>Blue Nodes</b> represent containers and folders.
+            <br/>
+            • <b>Emerald Nodes</b> represent individual modules and files.
+            <br/>
+            • Click any module to open it in the primary editor.
+            <br/>
+            • Use the <b>Optimize Graph</b> button below to re-calculate neural weights.
+          </p>
+        </div>
         <div className="relative">
              <div className="grid grid-cols-1 gap-4">
                 {rootItems.map(item => renderNode(item))}
@@ -82,9 +98,20 @@ const BlueprintPanel: React.FC<BlueprintPanelProps> = ({ files, onSelectFile }) 
                    <p className="text-[10px] text-[#858585]">Awaiting codebase evolution...</p>
                </div>
            </div>
-           <button className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-[10px] font-bold text-white border border-white/10 transition-all uppercase tracking-widest">
-                Optimize Graph
-           </button>
+           <div className="flex gap-2">
+               <button 
+                 onClick={() => {
+                   const docFile = files.find(f => f.name === 'NeuralSynapseIndex.md');
+                   if (docFile) onSelectFile(docFile.id);
+                 }}
+                 className="px-4 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg text-[10px] font-bold border border-blue-500/20 transition-all uppercase tracking-widest flex items-center gap-2"
+               >
+                 <BookOpen size={12} /> Index Docs
+               </button>
+               <button className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-[10px] font-bold text-white border border-white/10 transition-all uppercase tracking-widest">
+                    Optimize Graph
+               </button>
+           </div>
       </div>
     </div>
   );

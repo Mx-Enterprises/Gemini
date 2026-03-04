@@ -30,6 +30,7 @@ export interface FileSystemItem {
   content?: string;
   language?: string;
   gitStatus?: 'modified' | 'added' | 'deleted' | 'untracked';
+  isStaged?: boolean;
 }
 
 export interface File {
@@ -79,6 +80,12 @@ export interface MemoryFragment {
   content: string;
   timestamp: number;
   weight: 'low' | 'medium' | 'high';
+}
+
+export interface AIConfig {
+  temperature?: number;
+  topK?: number;
+  topP?: number;
 }
 
 export type ChatPersona = 'engineer' | 'architect' | 'hacker' | 'root' | 'designer' | 'tester' | 'devops' | 'product' | 'cfo' | 'secretary' | 'app_dev' | 'legal' | 'sales' | 'hr';

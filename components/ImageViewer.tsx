@@ -5,10 +5,22 @@ import { Download, ZoomIn, ZoomOut, Maximize, X, ImageIcon, Info } from 'lucide-
 interface ImageViewerProps {
   content: string;
   fileName: string;
-  onClose?: () => void;
+  fileId: string;
+  openFiles: any[];
+  activeFileId: string;
+  onSelectFile: (id: string) => void;
+  onCloseFile: (id: string) => void;
 }
 
-const ImageViewer: React.FC<ImageViewerProps> = ({ content, fileName, onClose }) => {
+const ImageViewer: React.FC<ImageViewerProps> = ({ 
+  content, 
+  fileName, 
+  fileId,
+  openFiles,
+  activeFileId,
+  onSelectFile,
+  onCloseFile
+}) => {
   const [zoom, setZoom] = useState(1);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -23,17 +35,37 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ content, fileName, onClose })
 
   return (
     <div className="flex-grow flex flex-col h-full bg-[#1e1e1e] overflow-hidden relative group">
-      {/* Tab Bar Sim */}
-      <div className="flex bg-[#252526] h-9 border-b border-[#2b2b2b] items-center">
-        <div className="flex h-full items-center bg-[#1e1e1e] px-4 border-r border-[#2b2b2b] min-w-[120px] border-t-2 border-t-emerald-500 gap-2">
-          <ImageIcon size={14} className="text-emerald-400" />
-          <span className="text-[11px] text-[#e1e1e1] font-medium truncate">{fileName}</span>
-          {onClose && (
-            <button onClick={onClose} className="ml-auto p-0.5 hover:bg-[#333] rounded">
+      {/* Tab Bar */}
+      <div className="flex bg-[#252526] h-9 border-b border-[#2b2b2b] items-center overflow-x-auto no-scrollbar">
+        {openFiles.map((file) => (
+          <div 
+            key={file.id}
+            onClick={() => onSelectFile(file.id)}
+            className={`flex h-full items-center px-3 border-r border-[#2b2b2b] min-w-[120px] max-w-[200px] cursor-pointer transition-all relative group/tab ${
+              activeFileId === file.id 
+                ? 'bg-[#1e1e1e] border-t-2 border-t-emerald-500' 
+                : 'hover:bg-[#2d2d2d] opacity-70 hover:opacity-100'
+            }`}
+          >
+            <ImageIcon size={14} className={`${activeFileId === file.id ? 'text-emerald-400' : 'text-gray-500'} flex-shrink-0 mr-2`} />
+            <span className={`text-[11px] truncate font-medium ${
+              activeFileId === file.id ? 'text-[#e1e1e1]' : 'text-[#858585]'
+            }`}>
+              {file.name}
+            </span>
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                onCloseFile(file.id);
+              }}
+              className={`ml-2 p-0.5 rounded-sm transition-opacity ${
+                activeFileId === file.id ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100'
+              } hover:bg-[#333] text-[#858585] hover:text-white`}
+            >
               <X size={12} />
             </button>
-          )}
-        </div>
+          </div>
+        ))}
       </div>
 
       {/* Toolbar */}

@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
-import { Monitor, Smartphone, Package, Download, Terminal, HardDrive, Cpu, CheckCircle2, Copy, Check, PlayCircle } from 'lucide-react';
+import { Monitor, Smartphone, Package, Download, Terminal, HardDrive, Cpu, CheckCircle2, Copy, Check, PlayCircle, Rocket } from 'lucide-react';
+import { notificationService } from '../services/notificationService';
 
 const DistributionPanel: React.FC = () => {
   const [platform, setPlatform] = useState<'desktop' | 'android'>('desktop');
@@ -193,9 +194,21 @@ app.on('window-all-closed', () => {
             </ol>
           </div>
           
-          <button className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20">
-             <Download size={14} /> DOWNLOAD PROJECT AS ZIP
-          </button>
+          <div className="flex gap-2">
+            <button className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20">
+               <Download size={14} /> DOWNLOAD ZIP
+            </button>
+            <button 
+                onClick={() => {
+                    notificationService.add('Deployment', 'Initiating production pipeline...', 'ai');
+                    setTimeout(() => notificationService.add('Deployment', 'Build artifacts verified.', 'info'), 2000);
+                    setTimeout(() => notificationService.add('Deployment', 'Production rollout complete.', 'success'), 4000);
+                }}
+                className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-500/20"
+            >
+               <Rocket size={14} /> DEPLOY PROD
+            </button>
+          </div>
         </div>
       )}
 

@@ -26,29 +26,29 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = () => {
 
   // Dummy Data
   const metrics = [
-    { label: 'Project Progress', value: '74%', icon: <TrendingUp size={18} />, color: 'text-blue-400', bg: 'bg-blue-400/10' },
-    { label: 'Tasks Completed', value: '12/18', icon: <CheckCircle2 size={18} />, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
-    { label: 'Active Sprints', value: '2', icon: <Clock size={18} />, color: 'text-amber-400', bg: 'bg-amber-400/10' },
-    { label: 'Open Issues', value: '3', icon: <AlertCircle size={18} />, color: 'text-rose-400', bg: 'bg-rose-400/10' },
+    { label: 'Project Progress', value: '100%', icon: <TrendingUp size={18} />, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
+    { label: 'Tasks Completed', value: '18/18', icon: <CheckCircle2 size={18} />, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
+    { label: 'Active Sprints', value: '0', icon: <Clock size={18} />, color: 'text-blue-400', bg: 'bg-blue-400/10' },
+    { label: 'Open Issues', value: '0', icon: <AlertCircle size={18} />, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
   ];
 
   useEffect(() => {
     const fetchSummary = async () => {
       setIsLoadingSummary(true);
       try {
-        const prompt = `Generate a concise, professional executive summary for a project with the following metrics:
-        - Progress: 74%
-        - Tasks: 12/18 completed
-        - Active Sprints: 2
-        - Open Issues: 3
+        const prompt = `Generate a celebratory, professional executive summary for a project that has just reached 100% completion.
+        - Progress: 100%
+        - Tasks: 18/18 completed
+        - Active Sprints: 0
+        - Open Issues: 0
         
-        The summary should be motivating and highlight the next steps. Keep it under 100 words.`;
+        The summary should highlight the successful launch and the transition to maintenance/handover. Keep it under 100 words.`;
         
         const summary = await geminiService.generateContent(prompt, 'architect');
         setAiSummary(summary);
       } catch (error) {
         console.error('Failed to generate summary', error);
-        setAiSummary('The project is currently at 74% completion. We have 6 tasks remaining in the current sprint. Focus should be on resolving the 3 open issues to maintain velocity.');
+        setAiSummary('The project has reached 100% completion. All 18 tasks are resolved, and the system is ready for final handover. Excellent performance across all neural clusters.');
       } finally {
         setIsLoadingSummary(false);
       }

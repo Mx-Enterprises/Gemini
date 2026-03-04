@@ -34,6 +34,8 @@ import { memoryService } from './services/memoryService';
 import { loggerService } from './services/loggerService';
 import { notificationService } from './services/notificationService';
 import { collaborationService } from './services/collaborationService';
+import { orchestrationService } from './services/orchestrationService';
+import { geminiService } from './services/geminiService';
 
 const INITIAL_FS: FileSystemItem[] = [
   { id: 'root_src', name: 'src', type: 'folder', parentId: null, gitStatus: 'modified' },
@@ -72,6 +74,7 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SidebarTab>('explorer');
   const [fileSystem, setFileSystem] = useState<FileSystemItem[]>(INITIAL_FS);
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
+  const [openFileIds, setOpenFileIds] = useState<string[]>([]);
   const [isTerminalOpen, setIsTerminalOpen] = useState(true);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(260);
@@ -83,11 +86,16 @@ const App: React.FC = () => {
   
   // Command Palette State
   const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
+  const [cursorPosition, setCursorPosition] = useState<{ line: number; ch: number }>({ line: 1, ch: 1 });
 
   const [chatMessages, setChatMessages] = useState<Message[]>(() => {
     const saved = memoryService.getChatHistory();
     return saved.map(m => ({ ...m, timestamp: m.timestamp || Date.now() }));
   });
+
+  useEffect(() => {
+    memoryService.saveChatHistory(chatMessages);
+  }, [chatMessages]);
   const [chatPersona, setChatPersona] = useState<ChatPersona>('engineer');
   const [chatMode, setChatMode] = useState<'normal' | 'search' | 'fast'>('normal');
   const [chatIsThinking, setChatIsThinking] = useState(false);
@@ -221,17 +229,35 @@ const App: React.FC = () => {
     notificationService.add('Patch Applied', 'Code applied to current file.', 'success');
   };
 
+  const handleSelectFile = (id: string) => {
+    setActiveFileId(id);
+    if (!openFileIds.includes(id)) {
+      setOpenFileIds(prev => [...prev, id]);
+    }
+  };
+
+  const handleCloseFile = (id: string) => {
+    const newOpenFiles = openFileIds.filter(fid => fid !== id);
+    setOpenFileIds(newOpenFiles);
+    if (activeFileId === id) {
+      setActiveFileId(newOpenFiles.length > 0 ? newOpenFiles[newOpenFiles.length - 1] : null);
+    }
+  };
+
   const handleCreateItem = (type: 'file' | 'folder', parentId: string | null) => {
     const id = Math.random().toString(36).substr(2, 9);
     const newItem: FileSystemItem = { id, name: type === 'folder' ? 'New Folder' : 'module.ts', type, parentId, content: type === 'file' ? '' : undefined, language: 'typescript' };
     setFileSystem(prev => [...prev, newItem]);
-    if (type === 'file') setActiveFileId(id);
+    if (type === 'file') {
+      handleSelectFile(id);
+    }
   };
   
   // Specific handler for Terminal
   const handleTerminalCreateFile = (name: string, content: string) => {
       const id = Math.random().toString(36).substr(2, 9);
       setFileSystem(prev => [...prev, { id, name, type: 'file', parentId: null, content, language: 'typescript' }]);
+      handleSelectFile(id);
   };
   
   const handleTerminalCreateFolder = (name: string) => {
@@ -241,16 +267,41 @@ const App: React.FC = () => {
 
   const handleDeleteItem = (id: string) => {
     setFileSystem(prev => prev.filter(x => x.id !== id && x.parentId !== id));
+    handleCloseFile(id);
   };
 
   const handleRenameItem = (id: string, newName: string) => {
     setFileSystem(prev => prev.map(item => item.id === id ? { ...item, name: newName } : item));
   };
 
+  const handleStageFile = (id: string) => {
+    setFileSystem(prev => prev.map(item => item.id === id ? { ...item, isStaged: true } : item));
+  };
+
+  const handleUnstageFile = (id: string) => {
+    setFileSystem(prev => prev.map(item => item.id === id ? { ...item, isStaged: false } : item));
+  };
+
+  const handleCommit = (message: string) => {
+    setFileSystem(prev => prev.map(item => item.isStaged ? { ...item, isStaged: false, gitStatus: undefined } : item));
+    notificationService.add('Git', `Committed changes: ${message}`, 'success');
+  };
+
+  const handlePush = () => {
+    notificationService.add('Git', 'Pushing changes to origin/main...', 'ai');
+    setTimeout(() => notificationService.add('Git', 'Push successful.', 'success'), 2000);
+  };
+
+  const handlePull = () => {
+    notificationService.add('Git', 'Pulling latest changes from origin/main...', 'ai');
+    setTimeout(() => notificationService.add('Git', 'Workspace synchronized.', 'success'), 2000);
+  };
+
   const handleArmyCreateFile = (filePath: string, content: string) => {
     const fileName = filePath.split(/[/\\]/).pop() || 'file.ts';
     const id = Math.random().toString(36).substr(2, 9);
     setFileSystem(prev => [...prev, { id, name: fileName, type: 'file', parentId: null, content, language: 'typescript' }]);
+    handleSelectFile(id);
   };
   
   const handleCmdAction = (action: string) => {
@@ -266,7 +317,7 @@ const App: React.FC = () => {
   const projectFiles: File[] = fileSystem.filter(item => item.type === 'file').map(item => ({ id: item.id, name: item.name, content: item.content || '', language: item.language || 'typescript' }));
   const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
 
-  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor' || activeTab === 'orchestrator');
+  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor' || activeTab === 'orchestrator' || activeTab === 'lsp_inspector');
 
   // Notification Icon Helper
   const getNotifyIcon = (type: Notification['type']) => {
@@ -300,7 +351,7 @@ const App: React.FC = () => {
         isOpen={isCmdPaletteOpen} 
         onClose={() => setIsCmdPaletteOpen(false)}
         files={fileSystem}
-        onSelectFile={(id) => setActiveFileId(id)}
+        onSelectFile={handleSelectFile}
         onSwitchPersona={(p) => setChatPersona(p)}
         onAction={handleCmdAction}
       />
@@ -328,10 +379,51 @@ const App: React.FC = () => {
             style={{ width: sidebarWidth }} 
             className="h-full glass-panel sidebar-responsive flex flex-col border-r border-[#1a1a1a] overflow-hidden relative"
           >
-            {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={()=>{}} onMoveItem={()=>{}} onImportFiles={()=>{}} onAnalyzeRepo={()=>{}} />}
-            {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={(id) => setActiveFileId(id)} />}
+            {activeTab === 'explorer' && (
+              <FileExplorer 
+                items={fileSystem} 
+                activeFileId={activeFileId} 
+                onSelectFile={handleSelectFile} 
+                onCreateItem={handleCreateItem} 
+                onDeleteItem={handleDeleteItem} 
+                onRenameItem={handleRenameItem} 
+                onUploadAsset={(name, content, parentId) => {
+                  const id = Math.random().toString(36).substr(2, 9);
+                  setFileSystem(prev => [...prev, { id, name, type: 'file', parentId, content, language: 'image' }]);
+                  notificationService.add('Asset Uploaded', `${name} added to workspace.`, 'success');
+                }} 
+                onMoveItem={(itemId, newParentId) => {
+                  setFileSystem(prev => prev.map(item => item.id === itemId ? { ...item, parentId: newParentId } : item));
+                }} 
+                onImportFiles={(importedItems) => {
+                  setFileSystem(prev => [...prev, ...importedItems]);
+                  notificationService.add('Import Success', `${importedItems.length} items imported.`, 'success');
+                }} 
+                onAnalyzeRepo={async () => {
+                  notificationService.add('AI Analysis', 'Scanning repository architecture...', 'ai');
+                  try {
+                    const analysis = await geminiService.generateContent("Analyze this project structure and provide a high-level architecture overview.", 'architect', projectFiles);
+                    notificationService.add('Analysis Complete', 'Architecture overview generated in Memory.', 'success');
+                    memoryService.saveMemory({ category: 'architecture', content: analysis, weight: 'high' });
+                    setActiveTab('memory');
+                  } catch (e) {
+                    notificationService.add('Analysis Failed', 'Could not analyze repository.', 'error');
+                  }
+                }} 
+              />
+            )}
+            {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={handleSelectFile} />}
             {activeTab === 'memory' && <MemoryPanel />}
-            {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
+            {activeTab === 'git' && (
+              <GitPanel 
+                files={fileSystem} 
+                onStage={handleStageFile} 
+                onUnstage={handleUnstageFile} 
+                onCommit={handleCommit}
+                onPush={handlePush}
+                onPull={handlePull}
+              />
+            )}
             {activeTab === 'problems' && <ProblemsPanel />}
             {activeTab === 'transcription' && <TranscriptionPanel />}
             <div onMouseDown={() => { isResizing.current = 'sidebar'; document.body.style.cursor = 'col-resize'; }} className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 group mobile-hide" />
@@ -362,13 +454,26 @@ const App: React.FC = () => {
             {isPreviewOpen ? (
                 <NeuralSandbox files={fileSystem} onClose={() => setIsPreviewOpen(false)} />
             ) : currentFileItem ? (
-              isImageFile ? <ImageViewer content={currentFileItem.content || ''} fileName={currentFileItem.name} onClose={() => setActiveFileId(null)} />
+              isImageFile ? <ImageViewer 
+                  content={currentFileItem.content || ''} 
+                  fileName={currentFileItem.name} 
+                  fileId={currentFileItem.id}
+                  openFiles={fileSystem.filter(f => openFileIds.includes(f.id))}
+                  activeFileId={activeFileId || ''}
+                  onSelectFile={handleSelectFile}
+                  onCloseFile={handleCloseFile}
+                />
               : <Editor 
                   content={currentFileItem.content || ''} 
                   onChange={updateFileContent} 
                   fileName={currentFileItem.name} 
                   fileId={currentFileItem.id} 
                   remoteCursors={Object.values(remoteCursors).filter(c => c.fileId === currentFileItem.id)} 
+                  openFiles={fileSystem.filter(f => openFileIds.includes(f.id))}
+                  activeFileId={activeFileId || ''}
+                  onSelectFile={handleSelectFile}
+                  onCloseFile={handleCloseFile}
+                  onCursorChange={(line, ch) => setCursorPosition({ line, ch })}
                 />
             ) : (
               <ProjectDashboard />
@@ -394,7 +499,9 @@ const App: React.FC = () => {
                <X size={16} />
              </button>
 
-             {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} messages={chatMessages} setMessages={setChatMessages} persona={chatPersona} setPersona={setChatPersona} mode={chatMode} setMode={setChatMode} isThinking={chatIsThinking} setIsThinking={setChatIsThinking} input={chatInput} setInput={setChatInput} />}
+             {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} messages={chatMessages} setMessages={setChatMessages} persona={chatPersona} setPersona={setChatPersona} mode={chatMode} setMode={setChatMode} isThinking={chatIsThinking} setIsThinking={setChatIsThinking} input={chatInput} setInput={setChatInput} activeFileContent={currentFileItem?.content || ''} cursorPosition={cursorPosition} />}
+             {activeTab === 'orchestrator' && <OrchestrationPanel projectFiles={projectFiles} />}
+             {activeTab === 'lsp_inspector' && <LspInspectorPanel />}
              {activeTab === 'web' && <WebSearchPanel />}
              {activeTab === 'voice' && <VoiceKernel persona={chatPersona} />}
              {activeTab === 'image' && <ImageEditorPanel />}
@@ -402,12 +509,10 @@ const App: React.FC = () => {
              {activeTab === 'root_army' && <RootArmyPanel files={fileSystem} onCreateFile={handleArmyCreateFile} onRefreshExplorer={() => {}} currentPersona={chatPersona} />}
              {activeTab === 'business' && <BusinessSuite />}
              {activeTab === 'boardroom' && <BoardroomPanel />}
-             {activeTab === 'blueprint' && <BlueprintPanel files={fileSystem} onSelectFile={setActiveFileId} />}
+             {activeTab === 'blueprint' && <BlueprintPanel files={fileSystem} onSelectFile={handleSelectFile} />}
              {activeTab === 'marketing' && <MarketingPanel />}
              {activeTab === 'war_room' && <WarRoomPanel />}
-             {activeTab === 'orchestrator' && <OrchestrationPanel files={fileSystem} />}
              {activeTab === 'auditor' && <KernelAuditor persona={chatPersona} />}
-             { (activeTab as any) === 'lsp_inspector' && <LspInspectorPanel /> }
           </div>
         )}
       </div>
