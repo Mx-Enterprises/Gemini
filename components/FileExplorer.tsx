@@ -50,7 +50,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 
   useEffect(() => {
     const unsub = lspService.onDiagnostics((fileId, diagnostics) => {
-      const errorCount = diagnostics.filter(d => d.severity === 'error' || d.severity === 'warning').length;
+      const errorCount = diagnostics.filter(d => d.severity === 1 || d.severity === 2).length;
       setFileDiagnostics(prev => ({ ...prev, [fileId]: errorCount }));
     });
     return () => unsub();
@@ -455,6 +455,19 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                     )}
                     <button onClick={() => startRename(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <Edit2 size={12} /> Rename
+                    </button>
+                    <button onClick={() => {
+                        const getPath = (id: string): string => {
+                            const item = items.find(i => i.id === id);
+                            if (!item) return '';
+                            if (!item.parentId) return item.name;
+                            return `${getPath(item.parentId)}/${item.name}`;
+                        };
+                        const path = getPath(contextMenu.item!.id);
+                        navigator.clipboard.writeText(path);
+                        setContextMenu(null);
+                    }} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
+                        <Copy size={12} /> Copy Path
                     </button>
                     <button onClick={() => handleDownloadItem(contextMenu.item!)} className="w-full text-left px-3 py-1.5 text-[11px] text-gray-700 dark:text-[#cccccc] hover:bg-blue-500 dark:hover:bg-[#007acc] hover:text-white flex items-center gap-2">
                         <Download size={12} /> Download {contextMenu.item.type === 'folder' ? 'Zip' : ''}

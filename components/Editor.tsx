@@ -58,13 +58,13 @@ const Editor: React.FC<EditorProps> = ({ content, onChange, fileName, fileId, re
     const unsub = lspService.onDiagnostics((id, diagnostics) => {
       if (id === fileId && monaco && editorRef.current) {
         const markers = diagnostics.map(d => ({
-          startLineNumber: d.line + 1,
-          startColumn: 1,
-          endLineNumber: d.line + 1,
-          endColumn: 100,
+          startLineNumber: d.range.start.line + 1,
+          startColumn: d.range.start.character + 1,
+          endLineNumber: d.range.end.line + 1,
+          endColumn: d.range.end.character + 1,
           message: d.message,
-          severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : 
-                    d.severity === 'warning' ? monaco.MarkerSeverity.Warning : 
+          severity: d.severity === 1 ? monaco.MarkerSeverity.Error : 
+                    d.severity === 2 ? monaco.MarkerSeverity.Warning : 
                     monaco.MarkerSeverity.Info
         }));
         monaco.editor.setModelMarkers(editorRef.current.getModel(), 'lsp', markers);

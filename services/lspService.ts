@@ -1,9 +1,13 @@
 import { FileSystemItem } from '../types';
 
 type Diagnostic = {
-  line: number;
+  range: {
+    start: { line: number; character: number };
+    end: { line: number; character: number };
+  };
   message: string;
-  severity: 'error' | 'warning' | 'info';
+  severity: number; // 1: Error, 2: Warning, 3: Info, 4: Hint
+  source?: string;
 };
 
 export type LspMessageLog = {
