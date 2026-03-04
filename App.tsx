@@ -29,16 +29,16 @@ import CommandPalette from './components/CommandPalette';
 import ProblemsPanel from './components/ProblemsPanel';
 import LspInspectorPanel from './components/LspInspectorPanel';
 import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor } from './types';
-import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit, Sun, Moon } from 'lucide-react';
+import { Terminal as TermIcon, Sparkles, Smartphone, Monitor, Radio, X, Bell, Info, CheckCircle2, AlertTriangle, AlertOctagon, BrainCircuit, Sun, Moon, Files } from 'lucide-react';
 import { memoryService } from './services/memoryService';
 import { loggerService } from './services/loggerService';
 import { notificationService } from './services/notificationService';
 import { collaborationService } from './services/collaborationService';
 
 const INITIAL_FS: FileSystemItem[] = [
-  { id: 'root_src', name: 'src', type: 'folder', parentId: null },
+  { id: 'root_src', name: 'src', type: 'folder', parentId: null, gitStatus: 'modified' },
   { id: 'root_biz', name: 'business', type: 'folder', parentId: null },
-  { id: 'root_mkt', name: 'marketing', type: 'folder', parentId: null },
+  { id: 'root_mkt', name: 'marketing', type: 'folder', parentId: null, gitStatus: 'untracked' },
   { id: 'root_docs', name: 'docs', type: 'folder', parentId: null },
   { 
     id: 'f_app', 
@@ -46,6 +46,7 @@ const INITIAL_FS: FileSystemItem[] = [
     type: 'file', 
     parentId: 'root_src', 
     language: 'typescript', 
+    gitStatus: 'modified',
     content: `import React from 'react';\n\nexport default function App() {\n  return (\n    <div className="p-8">\n      <h1 className="text-4xl font-black text-blue-400 mb-4 uppercase tracking-tighter">Neural Dashboard</h1>\n      <p className="text-[#858585] tracking-widest uppercase text-xs">System Online. All C-Suite agents synced.</p>\n    </div>\n  );\n}` 
   },
   {
@@ -54,6 +55,7 @@ const INITIAL_FS: FileSystemItem[] = [
     type: 'file',
     parentId: null,
     language: 'markdown',
+    gitStatus: 'added',
     content: `# 1-Man Empire OS\n\n1. **Build**: Use the Army Console.\n2. **Manage**: Assign tasks in the War Room.\n3. **Scale**: Simulate launches in Marketing.\n`
   },
   {
@@ -75,6 +77,8 @@ const App: React.FC = () => {
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [rightPanelWidth, setRightPanelWidth] = useState(450);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isRightPanelVisible, setIsRightPanelVisible] = useState(true);
   const isResizing = useRef<'sidebar' | 'terminal' | 'right' | null>(null);
   
   // Command Palette State
@@ -291,6 +295,7 @@ const App: React.FC = () => {
             '--vscode-border': theme.border,
         } as React.CSSProperties}
     >
+      <div className="neural-bg" />
       <CommandPalette 
         isOpen={isCmdPaletteOpen} 
         onClose={() => setIsCmdPaletteOpen(false)}
@@ -315,20 +320,44 @@ const App: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-grow flex overflow-hidden">
+      <div className="flex-grow flex overflow-hidden relative">
         <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} />
         
-        <div style={{ width: sidebarWidth }} className="h-full bg-[#252526]/50 backdrop-blur-sm flex flex-col border-r border-[#1a1a1a] overflow-hidden relative">
-          {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={()=>{}} onMoveItem={()=>{}} onImportFiles={()=>{}} onAnalyzeRepo={()=>{}} />}
-          {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={(id) => setActiveFileId(id)} />}
-          {activeTab === 'memory' && <MemoryPanel />}
-          {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
-          {activeTab === 'problems' && <ProblemsPanel />}
-          {activeTab === 'transcription' && <TranscriptionPanel />}
-          <div onMouseDown={() => { isResizing.current = 'sidebar'; document.body.style.cursor = 'col-resize'; }} className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 group" />
-        </div>
+        {isSidebarOpen && (
+          <div 
+            style={{ width: sidebarWidth }} 
+            className="h-full glass-panel sidebar-responsive flex flex-col border-r border-[#1a1a1a] overflow-hidden relative"
+          >
+            {activeTab === 'explorer' && <FileExplorer items={fileSystem} activeFileId={activeFileId} onSelectFile={setActiveFileId} onCreateItem={handleCreateItem} onDeleteItem={handleDeleteItem} onRenameItem={handleRenameItem} onUploadAsset={()=>{}} onMoveItem={()=>{}} onImportFiles={()=>{}} onAnalyzeRepo={()=>{}} />}
+            {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={(id) => setActiveFileId(id)} />}
+            {activeTab === 'memory' && <MemoryPanel />}
+            {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
+            {activeTab === 'problems' && <ProblemsPanel />}
+            {activeTab === 'transcription' && <TranscriptionPanel />}
+            <div onMouseDown={() => { isResizing.current = 'sidebar'; document.body.style.cursor = 'col-resize'; }} className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 group mobile-hide" />
+            
+            {/* Mobile Close Button */}
+            <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden absolute top-2 right-2 p-1 bg-black/20 rounded-full text-white/50 hover:text-white">
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         <div className="flex-grow flex flex-col overflow-hidden bg-[#1e1e1e]/90 relative">
+          {/* Mobile Toggles */}
+          <div className="lg:hidden absolute top-12 left-4 z-50 flex gap-2">
+            {!isSidebarOpen && (
+              <button onClick={() => setIsSidebarOpen(true)} className="p-2 bg-[#252526] rounded-md border border-white/10 shadow-xl text-blue-400">
+                <Files size={18} />
+              </button>
+            )}
+            {isRightPanelOpen && !isRightPanelVisible && (
+              <button onClick={() => setIsRightPanelVisible(true)} className="p-2 bg-[#252526] rounded-md border border-white/10 shadow-xl text-purple-400">
+                <Sparkles size={18} />
+              </button>
+            )}
+          </div>
+
           <div className="flex-grow relative overflow-hidden flex flex-col">
             {isPreviewOpen ? (
                 <NeuralSandbox files={fileSystem} onClose={() => setIsPreviewOpen(false)} />
@@ -347,15 +376,24 @@ const App: React.FC = () => {
           </div>
           {isTerminalOpen && (
             <div style={{ height: terminalHeight }} className="border-t border-[#2b2b2b] relative bg-[#1e1e1e]">
-              <div onMouseDown={() => { isResizing.current = 'terminal'; document.body.style.cursor = 'row-resize'; }} className="absolute top-0 left-0 right-0 h-1.5 cursor-row-resize hover:bg-blue-500/50 transition-colors z-50" />
+              <div onMouseDown={() => { isResizing.current = 'terminal'; document.body.style.cursor = 'row-resize'; }} className="absolute top-0 left-0 right-0 h-1.5 cursor-row-resize hover:bg-blue-500/50 transition-colors z-50 mobile-hide" />
               <Terminal onClose={() => setIsTerminalOpen(false)} files={fileSystem} onCreateFile={handleTerminalCreateFile} onDeleteItem={handleDeleteItem} onCreateFolder={handleTerminalCreateFolder} />
             </div>
           )}
         </div>
 
-        {isRightPanelOpen && (
-          <div style={{ width: rightPanelWidth, boxShadow: `0 0 30px ${theme.glow}` }} className="h-full border-l border-[#1a1a1a] z-20 relative bg-[#252526] transition-shadow duration-500">
-             <div onMouseDown={() => { isResizing.current = 'right'; document.body.style.cursor = 'col-resize'; }} className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50" />
+        {isRightPanelOpen && isRightPanelVisible && (
+          <div 
+            style={{ width: rightPanelWidth, boxShadow: `0 0 30px ${theme.glow}` }} 
+            className="h-full border-l border-[#1a1a1a] z-20 relative glass-panel right-panel-responsive transition-shadow duration-500"
+          >
+             <div onMouseDown={() => { isResizing.current = 'right'; document.body.style.cursor = 'col-resize'; }} className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 mobile-hide" />
+             
+             {/* Mobile Close Button */}
+             <button onClick={() => setIsRightPanelVisible(false)} className="lg:hidden absolute top-2 left-2 p-1 bg-black/20 rounded-full text-white/50 hover:text-white z-50">
+               <X size={16} />
+             </button>
+
              {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} messages={chatMessages} setMessages={setChatMessages} persona={chatPersona} setPersona={setChatPersona} mode={chatMode} setMode={setChatMode} isThinking={chatIsThinking} setIsThinking={setChatIsThinking} input={chatInput} setInput={setChatInput} />}
              {activeTab === 'web' && <WebSearchPanel />}
              {activeTab === 'voice' && <VoiceKernel persona={chatPersona} />}
@@ -369,7 +407,7 @@ const App: React.FC = () => {
              {activeTab === 'war_room' && <WarRoomPanel />}
              {activeTab === 'orchestrator' && <OrchestrationPanel files={fileSystem} />}
              {activeTab === 'auditor' && <KernelAuditor persona={chatPersona} />}
-             {activeTab === 'lsp_inspector' && <LspInspectorPanel />}
+             { (activeTab as any) === 'lsp_inspector' && <LspInspectorPanel /> }
           </div>
         )}
       </div>

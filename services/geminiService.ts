@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob, HarmCategory, HarmBlockThreshold } from "@google/genai";
+import { GoogleGenAI, Type, GenerateContentResponse, Modality, FunctionDeclaration, LiveServerMessage, Blob, HarmCategory, HarmBlockThreshold, ThinkingLevel } from "@google/genai";
 import { memoryService } from "./memoryService";
 import { loggerService } from "./loggerService";
 import { File, ChatPersona, Message, BillableItem, Invoice } from "../types";
@@ -53,6 +53,22 @@ const SAFETY_SETTINGS = [
 ];
 
 export const geminiService = {
+  async generateContent(prompt: string, persona: ChatPersona = 'engineer', contextFiles: File[] = []): Promise<string> {
+    const ai = getAI();
+    const systemInstruction = memoryService.getSystemPrompt(contextFiles, persona);
+    
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: prompt,
+      config: {
+        systemInstruction,
+        safetySettings: SAFETY_SETTINGS
+      }
+    });
+    
+    return response.text || '';
+  },
+
   async generateVideo(prompt: string): Promise<string> {
     const ai = getAI();
     let operation = await ai.models.generateVideos({
@@ -131,8 +147,8 @@ export const geminiService = {
 
   async *chatStream(message: string, projectFiles: File[], persona: ChatPersona = 'engineer', useThinking: boolean = false, modelType: 'pro' | 'lite' | 'search' = 'pro') {
     const ai = getAI();
-    let model = 'gemini-3-pro-preview';
-    if (modelType === 'lite') model = 'gemini-flash-lite-latest';
+    let model = 'gemini-3.1-pro-preview';
+    if (modelType === 'lite') model = 'gemini-3.1-flash-lite-preview';
     else if (modelType === 'search') model = 'gemini-3-flash-preview';
 
     const config: any = {
@@ -140,7 +156,9 @@ export const geminiService = {
       safetySettings: SAFETY_SETTINGS
     };
 
-    if (useThinking) config.thinkingConfig = { thinkingBudget: 32768 };
+    if (useThinking) {
+      config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+    }
     if (persona === 'cfo' || persona === 'legal' || persona === 'sales' || persona === 'product') {
         config.tools = [{ googleSearch: {} }];
     } else if (modelType === 'search') {
@@ -211,6 +229,14 @@ export const geminiService = {
 
   async multiSpeakerSpeech(text: string, speakers: { name: string; persona: ChatPersona }[]) {
     const ai = getAI();
+    
+    // Gemini multi-speaker TTS requires exactly 2 speakers.
+    if (speakers.length !== 2) {
+      // Fallback to single speaker TTS (using the first speaker's persona or 'engineer')
+      const persona = speakers.length > 0 ? speakers[0].persona : 'engineer';
+      return this.textToSpeech(text, persona);
+    }
+
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash-preview-tts",
       contents: [{ parts: [{ text }] }],

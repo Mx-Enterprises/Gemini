@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Activity, ArrowDown, ArrowUp, Trash2, Search, Filter } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, Trash2, Search, Filter, XCircle } from 'lucide-react';
 import { lspService, LspMessageLog } from '../services/lspService';
 
 const LspInspectorPanel: React.FC = () => {
@@ -13,7 +13,7 @@ const LspInspectorPanel: React.FC = () => {
     const unsub = lspService.onLogUpdate((newLogs) => {
       setLogs([...newLogs]);
     });
-    return () => unsub();
+    return () => { unsub(); };
   }, []);
 
   useEffect(() => {
@@ -65,6 +65,13 @@ const LspInspectorPanel: React.FC = () => {
               <ArrowUp size={12} />
             </button>
           </div>
+          <button 
+            onClick={() => lspService.clearLogs()}
+            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all"
+            title="Clear Logs"
+          >
+            <XCircle size={14} />
+          </button>
         </div>
       </div>
 

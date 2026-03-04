@@ -39,8 +39,8 @@ export const memoryService = {
         ];
       }
       const messages: Message[] = JSON.parse(data);
-      const fifteenDaysAgo = Date.now() - 15 * 24 * 60 * 60 * 1000;
-      const recentMessages = messages.filter(m => m.timestamp && m.timestamp > fifteenDaysAgo);
+      const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const recentMessages = messages.filter(m => m.timestamp && m.timestamp > thirtyDaysAgo);
 
       if (recentMessages.length === 0) {
          return [

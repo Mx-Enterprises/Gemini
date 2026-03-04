@@ -29,6 +29,7 @@ export interface FileSystemItem {
   parentId: string | null;
   content?: string;
   language?: string;
+  gitStatus?: 'modified' | 'added' | 'deleted' | 'untracked';
 }
 
 export interface File {

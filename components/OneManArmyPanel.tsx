@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Swords, Play, Loader2, CheckCircle2, AlertCircle, FileCode, Layers, User, ArrowRight, Save, Mic, MicOff } from 'lucide-react';
 import { armyService } from '../services/armyService';
 import { geminiService } from '../services/geminiService';
-import { ArmyStep, FileSystemItem, File } from '../types';
+import { ArmyStep, FileSystemItem, File, ChatPersona } from '../types';
 import { loggerService } from '../services/loggerService';
 
 interface OneManArmyPanelProps {
@@ -18,6 +18,15 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
   const [steps, setSteps] = useState<ArmyStep[]>([]);
   const [generatedFiles, setGeneratedFiles] = useState<{ name: string; content: string }[]>([]);
   
+  // Swarm Visualization State
+  const [swarm, setSwarm] = useState<{ id: number; status: 'idle' | 'working' | 'completed' | 'failed'; persona: ChatPersona }[]>(
+    Array.from({ length: 500 }, (_, i) => ({
+      id: i,
+      status: 'idle',
+      persona: ['engineer', 'architect', 'hacker', 'designer', 'tester', 'devops', 'product', 'cfo', 'legal', 'secretary', 'app_dev', 'sales', 'hr'][i % 13] as ChatPersona
+    }))
+  );
+
   // Voice State
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -100,16 +109,26 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
     try {
       // 1. Architect Phase
       addStep('architect', 'working', 'Analyzing mission and designing system architecture...');
+      
+      // Animate swarm to working
+      setSwarm(prev => prev.map(a => ({ ...a, status: Math.random() > 0.5 ? 'working' : 'idle' })));
+      
       const plan = await armyService.generatePlan(mission, projectFiles);
       
       updateLastStep('completed', `Architecture defined: ${plan.length} files planned.`);
       
       const newFilesCache: { name: string; content: string }[] = [];
 
-      // 2. Engineering Phase (Parallel or Serial - Serial for better stability)
+      // 2. Engineering Phase
       for (const item of plan) {
         if (item.type === 'file') {
             addStep('engineer', 'working', `Generating module: ${item.fileName}...`);
+            
+            // Animate specific agents in swarm
+            setSwarm(prev => prev.map(a => 
+              a.persona === 'engineer' ? { ...a, status: Math.random() > 0.3 ? 'working' : 'completed' } : a
+            ));
+
             const content = await armyService.generateFileContent(item.fileName, item.description, mission, projectFiles);
             newFilesCache.push({ name: item.fileName, content });
             updateLastStep('completed', `Built ${item.fileName}`, content, item.fileName);
@@ -117,9 +136,11 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
       }
 
       setGeneratedFiles(newFilesCache);
+      setSwarm(prev => prev.map(a => ({ ...a, status: 'completed' })));
       addStep('root', 'completed', 'Campaign successful. Review generated assets below.');
 
     } catch (error: any) {
+      setSwarm(prev => prev.map(a => ({ ...a, status: 'failed' })));
       updateLastStep('failed', `Mission Critical Failure: ${error.message}`);
       loggerService.error('Army', error.message);
     } finally {
@@ -210,6 +231,28 @@ const OneManArmyPanel: React.FC<OneManArmyPanelProps> = ({ files, onCreateFile, 
           {isWorking ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
           {isWorking ? 'EXECUTING CAMPAIGN...' : 'DEPLOY ARMY'}
         </button>
+
+        {/* Swarm Visualization */}
+        <div className="mt-4 pt-4 border-t border-gray-200 dark:border-[#333]">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-[9px] font-bold text-gray-500 dark:text-[#858585] uppercase tracking-widest">Neural Swarm (500 Agents)</span>
+            <span className="text-[9px] font-mono text-gray-400">{swarm.filter(a => a.status === 'working').length} ACTIVE</span>
+          </div>
+          <div className="grid gap-0.5 h-20 overflow-hidden" style={{ gridTemplateColumns: 'repeat(25, minmax(0, 1fr))' }}>
+            {swarm.map(agent => (
+              <div 
+                key={agent.id}
+                className={`w-full aspect-square rounded-[1px] transition-all duration-500 ${
+                  agent.status === 'working' ? 'bg-blue-500 animate-pulse shadow-[0_0_5px_rgba(59,130,246,0.5)]' :
+                  agent.status === 'completed' ? 'bg-green-500' :
+                  agent.status === 'failed' ? 'bg-red-500' :
+                  'bg-gray-300 dark:bg-[#333]'
+                }`}
+                title={`${agent.persona} - ${agent.status}`}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Progress / Steps Area */}

@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, 
   CheckCircle2, 
@@ -10,14 +10,20 @@ import {
   MessageSquare, 
   Calendar,
   ArrowUpRight,
-  MoreHorizontal
+  MoreHorizontal,
+  Sparkles,
+  Loader2
 } from 'lucide-react';
+import { geminiService } from '../services/geminiService';
 
 interface ProjectDashboardProps {
   // Add props if needed, for now we use dummy data
 }
 
 const ProjectDashboard: React.FC<ProjectDashboardProps> = () => {
+  const [aiSummary, setAiSummary] = useState<string>('');
+  const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+
   // Dummy Data
   const metrics = [
     { label: 'Project Progress', value: '74%', icon: <TrendingUp size={18} />, color: 'text-blue-400', bg: 'bg-blue-400/10' },
@@ -25,6 +31,31 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = () => {
     { label: 'Active Sprints', value: '2', icon: <Clock size={18} />, color: 'text-amber-400', bg: 'bg-amber-400/10' },
     { label: 'Open Issues', value: '3', icon: <AlertCircle size={18} />, color: 'text-rose-400', bg: 'bg-rose-400/10' },
   ];
+
+  useEffect(() => {
+    const fetchSummary = async () => {
+      setIsLoadingSummary(true);
+      try {
+        const prompt = `Generate a concise, professional executive summary for a project with the following metrics:
+        - Progress: 74%
+        - Tasks: 12/18 completed
+        - Active Sprints: 2
+        - Open Issues: 3
+        
+        The summary should be motivating and highlight the next steps. Keep it under 100 words.`;
+        
+        const summary = await geminiService.generateContent(prompt, 'architect');
+        setAiSummary(summary);
+      } catch (error) {
+        console.error('Failed to generate summary', error);
+        setAiSummary('The project is currently at 74% completion. We have 6 tasks remaining in the current sprint. Focus should be on resolving the 3 open issues to maintain velocity.');
+      } finally {
+        setIsLoadingSummary(false);
+      }
+    };
+
+    fetchSummary();
+  }, []);
 
   const recentActivity = [
     { id: 1, user: 'Alex Chen', action: 'pushed to', target: 'main', time: '2 mins ago', icon: <ArrowUpRight size={14} /> },
@@ -84,6 +115,31 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = () => {
               <div className="text-xs font-medium text-gray-500 dark:text-[#858585] uppercase tracking-wider">{m.label}</div>
             </div>
           ))}
+        </div>
+
+        {/* AI Summary Section */}
+        <div className="bg-gradient-to-br from-indigo-600/10 to-purple-600/10 border border-indigo-500/20 rounded-2xl p-6 shadow-xl relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+            <Sparkles size={64} className="text-indigo-400" />
+          </div>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-indigo-500 rounded-lg text-white shadow-lg shadow-indigo-500/20">
+              <Sparkles size={18} />
+            </div>
+            <h3 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-[0.2em]">Neural Project Summary</h3>
+          </div>
+          <div className="prose prose-sm dark:prose-invert max-w-none">
+            {isLoadingSummary ? (
+              <div className="flex items-center gap-3 text-gray-500 dark:text-[#858585] italic text-xs">
+                <Loader2 size={14} className="animate-spin" />
+                <span>Synthesizing project metrics...</span>
+              </div>
+            ) : (
+              <p className="text-gray-700 dark:text-[#cccccc] leading-relaxed text-sm font-medium">
+                {aiSummary}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

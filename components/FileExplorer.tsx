@@ -53,7 +53,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
       const errorCount = diagnostics.filter(d => d.severity === 1 || d.severity === 2).length;
       setFileDiagnostics(prev => ({ ...prev, [fileId]: errorCount }));
     });
-    return () => unsub();
+    return () => { unsub(); };
   }, []);
 
   // Auto-Rename Effect: Detects new items and enters edit mode automatically
@@ -352,6 +352,14 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
                 ) : (
                   <>
                     <span className="text-[11px] font-mono truncate flex-grow text-gray-800 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white">{item.name}</span>
+                    {item.gitStatus && (
+                      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                        item.gitStatus === 'modified' ? 'bg-amber-500' :
+                        item.gitStatus === 'added' ? 'bg-emerald-500' :
+                        item.gitStatus === 'deleted' ? 'bg-rose-500' :
+                        'bg-gray-400'
+                      }`} title={`Git: ${item.gitStatus}`} />
+                    )}
                     {item.type === 'file' && fileDiagnostics[item.id] > 0 && (
                       <span className="flex items-center justify-center bg-red-500/10 text-red-500 rounded-full px-1.5 py-0.5 text-[9px] font-bold min-w-[16px]">
                         {fileDiagnostics[item.id]}

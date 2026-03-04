@@ -26,14 +26,31 @@ class LspService {
   
   private messageLogs: LspMessageLog[] = [];
   private logListeners = new Set<(logs: LspMessageLog[]) => void>();
+  private statusListeners = new Set<(status: 'connected' | 'disconnected' | 'connecting') => void>();
+  private _status: 'connected' | 'disconnected' | 'connecting' = 'disconnected';
+
+  get status() { return this._status; }
+
+  private setStatus(status: 'connected' | 'disconnected' | 'connecting') {
+    this._status = status;
+    this.statusListeners.forEach(l => l(status));
+  }
+
+  onStatusChange(listener: (status: 'connected' | 'disconnected' | 'connecting') => void) {
+    this.statusListeners.add(listener);
+    listener(this._status);
+    return () => this.statusListeners.delete(listener);
+  }
 
   connect() {
     if (this.ws) return;
+    this.setStatus('connecting');
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.ws = new WebSocket(`${protocol}//${window.location.host}/lsp`);
 
     this.ws.onopen = () => {
       console.log('LSP connected');
+      this.setStatus('connected');
       this.sendRequest('initialize', {}).then(() => {
         console.log('LSP initialized');
       });
@@ -59,6 +76,7 @@ class LspService {
     this.ws.onclose = () => {
       console.log('LSP disconnected');
       this.ws = null;
+      this.setStatus('disconnected');
       setTimeout(() => this.connect(), 5000);
     };
   }
@@ -141,6 +159,11 @@ class LspService {
       textDocument: { uri: `file:///${fileId}` },
       position: { line, character }
     });
+  }
+
+  clearLogs() {
+    this.messageLogs = [];
+    this.logListeners.forEach(l => l(this.messageLogs));
   }
 }
 

@@ -122,7 +122,7 @@ export const orchestrationService = {
     const resultsSummary = tasks.map(t => `Task: ${t.title}\nAgent: ${t.assignedPersona}\nResult: ${t.result}`).join('\n\n---\n\n');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-3-pro-preview',
       contents: `
         ORIGINAL REQUEST: "${request}"
         
@@ -131,6 +131,7 @@ export const orchestrationService = {
         
         GOAL: Synthesize the results of all sub-tasks into a final, comprehensive response for the user.
         Ensure all parts of the original request are addressed.
+        Use markdown for formatting.
       `,
       config: {
         safetySettings: SAFETY_SETTINGS
