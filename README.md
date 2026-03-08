@@ -1,20 +1,52 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Gemini Studio Code
 
-# Run and deploy your AI Studio app
+Gemini Studio Code is a browser-based IDE and orchestration platform powered by Google's Gemini models. It provides a VS Code-like experience with integrated AI capabilities for coding, debugging, and content generation.
 
-This contains everything you need to run your app locally.
+## Features
 
-View your app in AI Studio: https://ai.studio/apps/526fa260-14bb-4238-ae95-89b0b859fb87
+*   **AI-Powered Coding**: Integrated Gemini chat for code generation, explanation, and refactoring.
+*   **Multi-Model Support**: Switch between Gemini 3.1 Pro, Flash, and Flash-Lite for different tasks.
+*   **Thinking Mode**: Enable "Thinking Mode" for complex reasoning tasks using Gemini 3.1 Pro.
+*   **Voice Interaction**: Native Audio (Live API) integration for conversational coding.
+*   **Text-to-Speech**: Listen to AI responses with Gemini TTS.
+*   **Image Generation**: Generate and edit images directly within the IDE.
+*   **Full-Stack Development**: Built-in terminal, file explorer, and editor.
+*   **Firebase Integration**: Secure authentication and real-time data persistence (Coming Soon).
 
-## Run Locally
+## Setup
 
-**Prerequisites:**  Node.js
+1.  Clone the repository.
+2.  Install dependencies:
+    ```bash
+    npm install
+    ```
+3.  Set up your environment variables in `.env`:
+    ```env
+    GEMINI_API_KEY=your_api_key_here
+    ```
+4.  Start the development server:
+    ```bash
+    npm run dev
+    ```
 
+## Usage
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+*   **Chat**: Open the AI Chat panel to interact with Gemini.
+*   **Commands**: Use `Ctrl+Shift+P` (or `Cmd+Shift+P`) to open the Command Palette.
+*   **Editor**: Open files from the Explorer to start coding.
+
+## Extension Settings
+
+This extension contributes the following settings:
+
+*   `geminiStudioCode.enableThinking`: Enable/disable Gemini thinking mode.
+*   `geminiStudioCode.model`: Select the Gemini model (Pro, Flash, Flash-Lite).
+*   `geminiStudioCode.enableTTS`: Enable/disable Text-to-Speech.
+
+## Release Notes
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.
+
+---
+
+**Enjoy coding with Gemini Studio Code!**

@@ -1,349 +1,830 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Terminal, 
-  Settings, 
-  Power, 
-  Activity, 
-  Code2, 
-  Layers, 
-  Cpu, 
-  ArrowRightLeft,
-  CheckCircle2,
-  XCircle,
-  Play
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from './lib/utils';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import JSZip from 'jszip';
+import ActivityBar from './components/ActivityBar';
+import Editor from './components/Editor';
+import ChatPanel from './components/ChatPanel';
+import VoiceKernel from './components/VoiceKernel';
+import ImageEditorPanel from './components/ImageEditorPanel';
+import MemoryPanel from './components/MemoryPanel';
+import GitPanel from './components/GitPanel';
+import FileExplorer from './components/FileExplorer';
+import SearchPanel from './components/SearchPanel';
+import Terminal from './components/Terminal';
+import ImageViewer from './components/ImageViewer';
+import TranscriptionPanel from './components/TranscriptionPanel';
+import OneManArmyPanel from './components/OneManArmyPanel';
+import RootArmyPanel from './components/RootArmyPanel';
+import BusinessSuite from './components/BusinessSuite';
+import BoardroomPanel from './components/BoardroomPanel';
+import OrchestrationPanel from './components/OrchestrationPanel';
+import WarRoomPanel from './components/WarRoomPanel';
+import MarketingPanel from './components/MarketingPanel';
+import BlueprintPanel from './components/BlueprintPanel';
+import ProjectDashboard from './components/ProjectDashboard';
+import NeuralSandbox from './components/NeuralSandbox';
+import KernelAuditor from './components/KernelAuditor';
+import WebSearchPanel from './components/WebSearchPanel';
+import CommandPalette from './components/CommandPalette';
+import ProblemsPanel from './components/ProblemsPanel';
+import LspInspectorPanel from './components/LspInspectorPanel';
+import SettingsPanel from './components/SettingsPanel';
+import { useVoice } from './context/VoiceContext';
+import KnowledgeNexus from './components/KnowledgeNexus';
+import { DashboardView, GeneratorView } from './components/DashboardComponents';
+import { TermsOfService } from './components/TermsOfService';
+import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor, EditorKeymap, VoiceCommand, EditorCommand } from './types';
+import { lspService, Diagnostic } from './services/lspService';
+import { HelpOverlay } from './components/HelpOverlay';
+import { Terminal as TermIcon, Monitor, Radio, X, HelpCircle, Sun, Moon, AlertTriangle } from 'lucide-react';
+import { memoryService } from './services/memoryService';
+import { loggerService } from './services/loggerService';
+import { notificationService } from './services/notificationService';
+import { collaborationService } from './services/collaborationService';
+import { geminiService } from './services/geminiService';
+import { SNIPPETS, SnippetKey } from './snippets';
 
-// --- Components ---
+const INITIAL_FS: FileSystemItem[] = [
+  { id: 'root_src', name: 'src', type: 'folder', parentId: null, gitStatus: 'modified' },
+  { id: 'root_biz', name: 'business', type: 'folder', parentId: null },
+  { id: 'root_mkt', name: 'marketing', type: 'folder', parentId: null, gitStatus: 'untracked' },
+  { id: 'root_docs', name: 'docs', type: 'folder', parentId: null },
+  { 
+    id: 'f_app', 
+    name: 'App.tsx', 
+    type: 'file', 
+    parentId: 'root_src', 
+    language: 'typescript', 
+    gitStatus: 'modified',
+    content: `import React from 'react';\n\nexport default function App() {\n  return (\n    <div className="p-8">\n      <h1 className="text-4xl font-black text-blue-400 mb-4 uppercase tracking-tighter">Neural Dashboard</h1>\n      <p className="text-[#858585] tracking-widest uppercase text-xs">System Online. All C-Suite agents synced.</p>\n    </div>\n  );\n}` 
+  },
+  {
+    id: 'f_readme',
+    name: 'README.md',
+    type: 'file',
+    parentId: null,
+    language: 'markdown',
+    gitStatus: 'added',
+    content: `# 1-Man Empire OS\n\n1. **Build**: Use the Army Console.\n2. **Manage**: Assign tasks in the War Room.\n3. **Scale**: Simulate launches in Marketing.\n`
+  },
+  {
+    id: 'f_protocol',
+    name: 'AgentProtocol.md',
+    type: 'file',
+    parentId: 'root_docs',
+    language: 'markdown',
+    content: `# Neural Swarm Protocol (NSP)\n\n## 1. Architecture Overview\n- **Hierarchical & Mesh Hybrid**: Agents are organized into specialized clusters (e.g., Engineering, Marketing, Legal) managed by a "Cluster Lead." Clusters communicate via a centralized "Root Kernel" (the Super AI orchestrator), but individual agents can establish peer-to-peer (P2P) mesh connections for high-bandwidth, low-latency collaboration on specific tasks.\n\n## 2. Information Sharing\n- **Global Blackboard**: A shared, distributed memory space where high-level state, global variables, and critical alerts are posted. All agents have read access, but write access is restricted to Cluster Leads and the Root Kernel.\n- **Pub/Sub Channels**: Agents subscribe to specific topic channels (e.g., \`#frontend-updates\`, \`#security-alerts\`). When an agent completes a task or finds relevant data, it publishes a payload to the relevant channel.\n- **Direct Neural Links (DNL)**: For 1:1 communication, agents use DNLs to pass context-heavy payloads (like code ASTs or large datasets) without cluttering the global network.\n\n## 3. Task Delegation\n- **Root Orchestrator**: The user or the Root Kernel defines the high-level objective.\n- **Task Decomposition**: The Root Kernel breaks the objective into sub-tasks and broadcasts them to the Cluster Leads.\n- **Bidding System (Contract Net Protocol)**: For ambiguous tasks, agents "bid" on tasks based on their current bandwidth, specialization, and confidence score. The Cluster Lead awards the task to the optimal agent.\n- **Dependency Graphs**: Tasks are tracked using a dynamic Directed Acyclic Graph (DAG). Agents automatically trigger downstream agents when their prerequisite tasks are marked as \`RESOLVED\`.\n\n## 4. Conflict Resolution\n- **Confidence Weighting**: When agents disagree (e.g., two engineering agents propose different architectures), they submit their solutions with a calculated "Confidence Score" based on historical success and data backing.\n- **Peer Review (Consensus)**: If the confidence scores are within a 5% margin, a temporary "Jury Cluster" of 3-5 idle, cross-functional agents is spun up to evaluate and vote on the optimal path.\n- **Root Override**: If consensus cannot be reached within a specified compute cycle limit, the conflict is escalated to the Root Kernel (or the human user) for a final, overriding decision.`
+  }
+];
 
-const StatusBadge = ({ active }: { active: boolean }) => (
-  <div className={cn(
-    "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider",
-    active ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" : "bg-zinc-500/10 text-zinc-500 border border-zinc-500/20"
-  )}>
-    <div className={cn("w-1.5 h-1.5 rounded-full", active ? "bg-emerald-500 animate-pulse" : "bg-zinc-500")} />
-    {active ? "Active" : "Idle"}
-  </div>
-);
+const App: React.FC = () => {
+  const { setLastCommand } = useVoice();
+  const [hasAcceptedTerms, setHasAcceptedTerms] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<SidebarTab>('explorer');
+  const [fileSystem, setFileSystem] = useState<FileSystemItem[]>(INITIAL_FS);
+  const [activeFileId, setActiveFileId] = useState<string | null>(null);
+  const [openFileIds, setOpenFileIds] = useState<string[]>([]);
+  const [isTerminalOpen, setIsTerminalOpen] = useState(true);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [terminalHeight, setTerminalHeight] = useState(200);
+  const [rightPanelWidth, setRightPanelWidth] = useState(450);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isRightPanelVisible, setIsRightPanelVisible] = useState(true);
+  const isResizing = useRef<'sidebar' | 'terminal' | 'right' | null>(null);
+  
+  const [enabledTabs, setEnabledTabs] = useState<Record<string, boolean>>({});
+  
+  // Command Palette State
+  const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [editorCommand, setEditorCommand] = useState<EditorCommand>(null);
 
-const CodeBlock = ({ code, title }: { code: string, title: string }) => (
-  <div className="bg-zinc-950 border border-zinc-800 rounded-lg overflow-hidden">
-    <div className="px-4 py-2 border-bottom border-zinc-800 bg-zinc-900/50 flex items-center justify-between">
-      <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-widest italic">{title}</span>
-      <div className="flex gap-1.5">
-        <div className="w-2 h-2 rounded-full bg-zinc-700" />
-        <div className="w-2 h-2 rounded-full bg-zinc-700" />
-        <div className="w-2 h-2 rounded-full bg-zinc-700" />
-      </div>
-    </div>
-    <pre className="p-4 text-xs font-mono text-zinc-300 overflow-x-auto leading-relaxed">
-      <code>{code}</code>
-    </pre>
-  </div>
-);
+  const [chatMessages, setChatMessages] = useState<Message[]>(() => {
+    const saved = memoryService.getChatHistory();
+    return saved.map(m => ({ ...m, timestamp: m.timestamp || Date.now() }));
+  });
+  const [chatPersona, setChatPersona] = useState<ChatPersona>('engineer');
+  const [chatMode, setChatMode] = useState<'normal' | 'search' | 'fast'>('normal');
+  const [chatIsThinking, setChatIsThinking] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>(
+    () => (localStorage.getItem('themeMode') as 'dark' | 'light') || 'dark'
+  );
+  
+  // Notifications State
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
-// --- Main App ---
+  // LSP Diagnostics State
+  const [diagnostics, setDiagnostics] = useState<Record<string, number>>({});
 
-export default function App() {
-  const [status, setStatus] = useState({ isInitialized: false, isShutdown: false });
-  const [logs, setLogs] = useState<{ id: string, msg: string, type: 'client' | 'server' }[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Collaboration State
+  const [remoteCursors, setRemoteCursors] = useState<Record<string, RemoteCursor>>({});
 
-  const addLog = (msg: string, type: 'client' | 'server') => {
-    setLogs(prev => [{ id: Math.random().toString(36).substr(2, 9), msg, type }, ...prev].slice(0, 10));
+  // Editor State
+  const [editorKeymap, setEditorKeymap] = useState<EditorKeymap>('vscode');
+
+  useEffect(() => {
+    lspService.initialize();
+    const handleDiagnostics = (diags: Record<string, Diagnostic[]>) => {
+      const counts: Record<string, number> = {};
+      Object.keys(diags).forEach(fileId => {
+        counts[fileId] = diags[fileId].length;
+      });
+      setDiagnostics(counts);
+    };
+    lspService.on('diagnostics', handleDiagnostics);
+    return () => {
+      lspService.off('diagnostics', handleDiagnostics);
+    };
+  }, []);
+
+  const handleExportProject = async (target: 'vscode' | 'intellij') => {
+    try {
+      const zip = new JSZip();
+      
+      // Helper to reconstruct path
+      const getFilePath = (item: FileSystemItem, allItems: FileSystemItem[]): string => {
+        if (!item.parentId) return item.name;
+        const parent = allItems.find(i => i.id === item.parentId);
+        return parent ? `${getFilePath(parent, allItems)}/${item.name}` : item.name;
+      };
+
+      // Add all files
+      fileSystem.forEach(file => {
+        if (file.type === 'file' && file.content) {
+          const path = getFilePath(file, fileSystem);
+          zip.file(path, file.content);
+        }
+      });
+
+      if (target === 'vscode') {
+        const vscodeSettings = {
+          "editor.fontSize": 14,
+          "editor.fontFamily": "'JetBrains Mono', 'Fira Code', monospace",
+          "editor.formatOnSave": true,
+          "editor.tabSize": 2,
+          "workbench.colorTheme": "Default Dark Modern",
+          "files.exclude": {
+            "**/.git": true,
+            "**/.DS_Store": true,
+            "**/node_modules": true
+          }
+        };
+        zip.folder(".vscode")?.file("settings.json", JSON.stringify(vscodeSettings, null, 2));
+      } else if (target === 'intellij') {
+        const ideaXml = `<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectRootManager" version="2" languageLevel="JDK_1_8" default="true" />
+  <component name="VcsDirectoryMappings">
+    <mapping directory="$PROJECT_DIR$" vcs="Git" />
+  </component>
+</project>`;
+        zip.folder(".idea")?.file("misc.xml", ideaXml);
+        zip.folder(".idea")?.file("modules.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/project.iml" filepath="$PROJECT_DIR$/.idea/project.iml" />
+    </modules>
+  </component>
+</project>`);
+        zip.folder(".idea")?.file("project.iml", `<?xml version="1.0" encoding="UTF-8"?>
+<module type="WEB_MODULE" version="4">
+  <component name="NewModuleRootManager">
+    <content url="file://$MODULE_DIR$">
+      <excludeFolder url="file://$MODULE_DIR$/.tmp" />
+      <excludeFolder url="file://$MODULE_DIR$/temp" />
+      <excludeFolder url="file://$MODULE_DIR$/tmp" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>`);
+      }
+
+      const content = await zip.generateAsync({ type: "blob" });
+      const url = window.URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gemini-studio-${target}-export.zip`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      notificationService.add('Export Complete', `Project exported for ${target === 'vscode' ? 'VS Code' : 'IntelliJ IDEA'}.`, 'success');
+    } catch (error) {
+      console.error('Export failed:', error);
+      notificationService.add('Export Failed', 'Could not generate export package.', 'error');
+    }
   };
 
-  const fetchStatus = async () => {
-    try {
-      const res = await fetch('/api/lsp/status');
-      const data = await res.json();
-      setStatus(data);
-    } catch (e) {
-      console.error(e);
+  // Theming Variables based on Persona
+  const getThemeColors = () => {
+    switch(chatPersona) {
+      case 'root': return { accent: '#ef4444', border: '#7f1d1d', glow: 'rgba(239,68,68,0.2)' }; // Red
+      case 'engineer': return { accent: '#3b82f6', border: '#1e3a8a', glow: 'rgba(59,130,246,0.2)' }; // Blue
+      case 'sales': return { accent: '#22c55e', border: '#14532d', glow: 'rgba(34,197,94,0.2)' }; // Green
+      case 'hacker': return { accent: '#a855f7', border: '#581c87', glow: 'rgba(168,85,247,0.2)' }; // Purple
+      case 'hr': return { accent: '#ec4899', border: '#831843', glow: 'rgba(236,72,153,0.2)' }; // Pink
+      case 'secretary': return { accent: '#14b8a6', border: '#0f766e', glow: 'rgba(20,184,166,0.2)' }; // Teal
+      case 'legal': return { accent: '#64748b', border: '#334155', glow: 'rgba(100,116,139,0.2)' }; // Slate
+      case 'tax': return { accent: '#f59e0b', border: '#b45309', glow: 'rgba(245,158,11,0.2)' }; // Amber
+      default: return { accent: '#007acc', border: '#2b2b2b', glow: 'rgba(0,122,204,0.15)' }; // Default
     }
+  };
+  const theme = getThemeColors();
+
+  useEffect(() => {
+    const accepted = localStorage.getItem('terms_accepted');
+    if (accepted === 'true') {
+      setHasAcceptedTerms(true);
+    }
+    
+    if (chatMessages.length === 0) {
+      setChatMessages([{
+        id: 'welcome',
+        role: 'assistant',
+        content: "Welcome to your 1-Man Empire OS. I am ready to assist you.\n\n**New Personas Available:**\n- **HR Manager**: Payroll & Team Management\n- **Secretary**: Task Scheduling & Operations\n- **Legal Counsel**: Global Law & Compliance\n- **Tax Agent**: Tax Codes & Offsets\n\nSelect a persona to begin.",
+        timestamp: Date.now()
+      }]);
+    }
+  }, []);
+
+  const handleAcceptTerms = () => {
+    localStorage.setItem('terms_accepted', 'true');
+    setHasAcceptedTerms(true);
   };
 
   useEffect(() => {
-    fetchStatus();
+    const root = window.document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(themeMode);
+    localStorage.setItem('themeMode', themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    // Attempt to prompt for key if needed, but don't block UI
+    const initKey = async () => {
+        try {
+            if (window.aistudio?.hasSelectedApiKey) {
+                const has = await window.aistudio.hasSelectedApiKey();
+                if (!has) {
+                    notificationService.add('API Key Required', 'Please select a Google AI Studio key to enable neural features.', 'warning', 'Select Key', () => window.aistudio?.openSelectKey());
+                }
+            }
+        } catch (e: unknown) {
+            console.warn("API Key check skipped", e);
+        }
+    };
+    initKey();
+    
+    const unsubNotify = notificationService.subscribe(setNotifications);
+    
+    // Collaboration listener
+    const unsubCollab = collaborationService.onMessage((msg) => {
+      if (msg.type === 'content_change') {
+        if (msg.senderId !== collaborationService.myId) {
+          setFileSystem(prev => prev.map(f => f.id === msg.fileId ? { ...f, content: msg.content } : f));
+        }
+      } else if (msg.type === 'cursor_move' || msg.type === 'heartbeat') {
+        const senderId = msg.type === 'cursor_move' ? msg.cursor.id : msg.senderId;
+        if (senderId !== collaborationService.myId) {
+          const cursor = msg.type === 'cursor_move' ? msg.cursor : {
+            id: msg.senderId,
+            name: msg.name,
+            color: msg.color,
+            fileId: msg.fileId,
+            line: msg.line,
+            ch: msg.ch
+          };
+          setRemoteCursors(prev => ({
+            ...prev,
+            [cursor.id]: cursor
+          }));
+        }
+      }
+    });
+
+    // Heartbeat interval
+    const heartbeatInterval = setInterval(() => {
+      if (activeFileId) {
+        // Send a heartbeat to keep cursor alive
+        collaborationService.sendHeartbeat(activeFileId, 1, 1);
+      }
+    }, 5000);
+
+    // Keybind for Palette
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+            e.preventDefault();
+            setIsCmdPaletteOpen(prev => !prev);
+        }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+        unsubNotify();
+        unsubCollab();
+        clearInterval(heartbeatInterval);
+        window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
-  const handleInitialize = async () => {
-    setLoading(true);
-    addLog("Sending 'initialize' request...", 'client');
-    try {
-      const res = await fetch('/api/lsp/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "initialize",
-          params: {
-            processId: 1234,
-            rootUri: "file:///workspace",
-            capabilities: {}
+  useEffect(() => {
+    memoryService.saveChatHistory(chatMessages);
+  }, [chatMessages]);
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isResizing.current) return;
+    if (isResizing.current === 'sidebar') setSidebarWidth(Math.max(150, Math.min(600, e.clientX - 50)));
+    else if (isResizing.current === 'terminal') setTerminalHeight(Math.max(80, Math.min(window.innerHeight * 0.7, window.innerHeight - e.clientY - 24)));
+    else if (isResizing.current === 'right') setRightPanelWidth(Math.max(200, Math.min(1000, window.innerWidth - e.clientX)));
+  }, []);
+
+  const handleMouseUp = useCallback(() => { isResizing.current = null; document.body.style.cursor = 'default'; }, []);
+
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => { window.removeEventListener('mousemove', handleMouseMove); window.removeEventListener('mouseup', handleMouseUp); };
+  }, [handleMouseMove, handleMouseUp]);
+
+  const updateFileContent = (newContent: string) => {
+    if (!activeFileId) return;
+    setFileSystem(prev => prev.map(f => f.id === activeFileId ? { ...f, content: newContent } : f));
+    collaborationService.broadcastContent(activeFileId, newContent);
+    lspService.validateCode(activeFileId, newContent);
+  };
+
+  const handleApplyCode = (code: string) => {
+    if (!activeFileId) {
+      notificationService.add('Apply Failed', 'No active file open in editor.', 'error');
+      return;
+    }
+    setEditorCommand({ type: 'insert_snippet', snippet: code });
+    setTimeout(() => setEditorCommand(null), 100);
+    loggerService.info('Editor', 'Applied Neural Patch.');
+    notificationService.add('Patch Applied', 'Code inserted into current file.', 'success');
+  };
+
+  const handleSelectFile = (id: string) => {
+    setActiveFileId(id);
+    if (!openFileIds.includes(id)) {
+      setOpenFileIds(prev => [...prev, id]);
+    }
+  };
+
+  const handleCloseFile = (id: string) => {
+    const newOpenFiles = openFileIds.filter(fid => fid !== id);
+    setOpenFileIds(newOpenFiles);
+    if (activeFileId === id) {
+      setActiveFileId(newOpenFiles.length > 0 ? newOpenFiles[newOpenFiles.length - 1] : null);
+    }
+  };
+
+  const handleCreateItem = (type: 'file' | 'folder', parentId: string | null) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    // Simple default name logic
+    let name = type === 'folder' ? 'New Folder' : 'new_file.ts';
+    let counter = 1;
+    while (fileSystem.some(f => f.parentId === parentId && f.name === name)) {
+        name = type === 'folder' ? `New Folder ${counter}` : `new_file_${counter}.ts`;
+        counter++;
+    }
+    
+    const newItem: FileSystemItem = { 
+        id, 
+        name, 
+        type, 
+        parentId, 
+        content: type === 'file' ? '' : undefined, 
+        language: 'typescript',
+        gitStatus: 'untracked' 
+    };
+    setFileSystem(prev => [...prev, newItem]);
+    if (type === 'file') {
+      handleSelectFile(id);
+    }
+    // Ideally we would trigger rename here, but state is local to FileTreeItem
+    notificationService.add('File System', `Created ${name}`, 'success');
+  };
+
+  // Specific handler for Terminal
+  const handleTerminalCreateFile = (name: string, content: string) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      setFileSystem(prev => [...prev, { id, name, type: 'file', parentId: null, content, language: 'typescript' }]);
+      handleSelectFile(id);
+  };
+  
+  const handleTerminalCreateFolder = (name: string) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      setFileSystem(prev => [...prev, { id, name, type: 'folder', parentId: null }]);
+  };
+
+  const handleDeleteItem = (id: string) => {
+    setFileSystem(prev => prev.filter(x => x.id !== id && x.parentId !== id));
+    handleCloseFile(id);
+  };
+
+  const handleRenameItem = (id: string, newName: string) => {
+    setFileSystem(prev => prev.map(item => item.id === id ? { ...item, name: newName } : item));
+  };
+
+  const handleArmyCreateFile = (filePath: string, content: string) => {
+    const fileName = filePath.split(/[/\\]/).pop() || 'file.ts';
+    const extension = fileName.split('.').pop()?.toLowerCase();
+    let language = 'typescript';
+    if (extension === 'md') language = 'markdown';
+    else if (extension === 'json') language = 'json';
+    else if (extension === 'css') language = 'css';
+    else if (extension === 'html') language = 'html';
+    else if (extension === 'js' || extension === 'jsx') language = 'javascript';
+
+    const id = Math.random().toString(36).substr(2, 9);
+    setFileSystem(prev => [...prev, { id, name: fileName, type: 'file', parentId: null, content, language }]);
+    handleSelectFile(id);
+  };
+
+  // Voice Command Handler
+  const handleVoiceCommand = (command: VoiceCommand) => {
+    loggerService.info('VoiceKernel', `Received command: ${command.type} -> ${command.action}`);
+    setLastCommand(command);
+    
+    if (command.action === 'insert_snippet' && command.target) {
+        const snippetName = command.target as SnippetKey;
+        if (SNIPPETS[snippetName]) {
+            setEditorCommand({ type: 'insert_snippet', snippet: SNIPPETS[snippetName] });
+            setTimeout(() => setEditorCommand(null), 100);
+            notificationService.add('Voice Command', `Inserted ${snippetName} snippet.`, 'success');
+        } else {
+             notificationService.add('Voice Command', `Unknown snippet: ${snippetName}`, 'warning');
+        }
+    } else if (command.action === 'open_command_palette') {
+      setIsCmdPaletteOpen(true);
+      notificationService.add('Voice Command', 'Opening Command Palette', 'ai');
+    } else if (command.type === 'NAVIGATE' && command.target) {
+      const targetTab = command.target.toLowerCase() as SidebarTab;
+      if (['explorer', 'dashboard', 'business', 'boardroom', 'blueprint', 'marketing', 'war_room', 'orchestrator', 'auditor', 'voice', 'army', 'ai', 'web', 'image', 'git', 'problems', 'transcription', 'settings'].includes(targetTab)) {
+        setActiveTab(targetTab);
+        notificationService.add('Voice Navigation', `Switched to ${command.target}`, 'ai');
+      }
+    } else if (command.type === 'FILE') {
+      if (command.action === 'search') {
+        setIsCmdPaletteOpen(true);
+        notificationService.add('Voice Command', 'Searching files...', 'ai');
+      } else if (command.action === 'create_folder' && command.target) {
+        const folderName = command.target;
+        const id = Math.random().toString(36).substr(2, 9);
+        const newFolder: FileSystemItem = { 
+          id, 
+          name: folderName, 
+          type: 'folder', 
+          parentId: null,
+          gitStatus: 'untracked'
+        };
+        setFileSystem(prev => [...prev, newFolder]);
+        setActiveTab('explorer');
+        notificationService.add('Voice Command', `Created folder: ${folderName}`, 'success');
+      } else if (command.action === 'create_file' && command.target) {
+        const fileName = command.target;
+        const id = Math.random().toString(36).substr(2, 9);
+        const newFile: FileSystemItem = { 
+          id, 
+          name: fileName, 
+          type: 'file', 
+          parentId: null,
+          content: '',
+          language: 'typescript',
+          gitStatus: 'untracked'
+        };
+        setFileSystem(prev => [...prev, newFile]);
+        setActiveTab('explorer');
+        handleSelectFile(id);
+        notificationService.add('Voice Command', `Created file: ${fileName}`, 'success');
+      } else if (command.action === 'open' && command.target) {
+        const fileName = command.target.toLowerCase();
+        const file = fileSystem.find(f => f.type === 'file' && f.name.toLowerCase().includes(fileName));
+        
+        if (file) {
+          handleSelectFile(file.id);
+          setActiveTab('explorer');
+          notificationService.add('Voice Command', `Opened ${file.name}`, 'success');
+        } else {
+          notificationService.add('Voice Command', `File not found: ${command.target}`, 'error');
+        }
+      } else if (command.action === 'rename' && command.target && command.payload) {
+          // payload should contain newName
+          const targetName = command.target.toLowerCase();
+          const item = fileSystem.find(f => f.name.toLowerCase().includes(targetName));
+          if (item) {
+              handleRenameItem(item.id, command.payload as string);
+              notificationService.add('Voice Command', `Renamed ${item.name} to ${command.payload}`, 'success');
           }
-        })
-      });
-      const data = await res.json();
-      addLog(`Received response: ${JSON.stringify(data.result.capabilities).slice(0, 50)}...`, 'server');
-      await fetchStatus();
-    } catch (e) {
-      addLog("Error during initialization", 'server');
-    } finally {
-      setLoading(false);
+      } else if (command.action === 'delete' && command.target) {
+          const targetName = command.target.toLowerCase();
+          const item = fileSystem.find(f => f.name.toLowerCase().includes(targetName));
+          if (item) {
+              handleDeleteItem(item.id);
+              notificationService.add('Voice Command', `Deleted ${item.name}`, 'success');
+          }
+      }
     }
   };
 
-  const handleShutdown = async () => {
-    setLoading(true);
-    addLog("Sending 'shutdown' request...", 'client');
-    try {
-      const res = await fetch('/api/lsp/shutdown', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 2,
-          method: "shutdown"
-        })
-      });
-      addLog("Received shutdown confirmation", 'server');
-      await fetchStatus();
-    } catch (e) {
-      addLog("Error during shutdown", 'server');
-    } finally {
-      setLoading(false);
-    }
+  const handleCmdAction = (action: string) => {
+      switch(action) {
+          case 'toggle_terminal': setIsTerminalOpen(prev => !prev); break;
+          case 'toggle_sandbox': setIsPreviewOpen(prev => !prev); break;
+          case 'clear_memory': memoryService.clearSessionContext(); notificationService.add('System', 'Memory Purged', 'info'); break;
+          case 'audit': setActiveTab('auditor'); break;
+          case 'lsp': setActiveTab('lsp_inspector'); break;
+      }
   };
 
-  const serverCode = `import { createConnection } from 'vscode-languageserver/node';
+  const currentFileItem = fileSystem.find(f => f.id === activeFileId && f.type === 'file');
+  const projectFiles: File[] = fileSystem.filter(item => item.type === 'file').map(item => ({ id: item.id, name: item.name, content: item.content || '', language: item.language || 'typescript' }));
+  const isImageFile = currentFileItem && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(currentFileItem.name);
 
-const connection = createConnection(process.stdin, process.stdout);
+  const isRightPanelOpen = (activeTab === 'ai' || activeTab === 'web' || activeTab === 'image' || activeTab === 'transcription' || activeTab === 'voice' || activeTab === 'army' || activeTab === 'root_army' || activeTab === 'business' || activeTab === 'boardroom' || activeTab === 'blueprint' || activeTab === 'marketing' || activeTab === 'war_room' || activeTab === 'auditor' || activeTab === 'orchestrator' || activeTab === 'dashboard' || activeTab === 'generator' || activeTab === 'knowledge_nexus');
 
-connection.onInitialize((params) => {
-  return {
-    capabilities: {
-      textDocumentSync: TextDocumentSyncKind.Incremental,
-      hoverProvider: true,
-      completionProvider: { resolveProvider: true }
-    }
+  // Notification Icon Helper
+  const getNotifyIcon = (type: Notification['type']) => {
+     switch(type) {
+         case 'success': return <CheckCircle2 size={16} className="text-emerald-400" />;
+         case 'warning': return <AlertTriangle size={16} className="text-orange-400" />;
+         case 'error': return <AlertOctagon size={16} className="text-red-400" />;
+         case 'ai': return <BrainCircuit size={16} className="text-purple-400" />;
+         default: return <Info size={16} className="text-blue-400" />;
+     }
   };
-});
 
-connection.onShutdown(() => {
-  // Cleanup logic
-});
+  const toggleTheme = () => {
+    setThemeMode(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
-connection.listen();`;
-
-  const clientCode = `{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "initialize",
-  "params": {
-    "processId": 1234,
-    "rootUri": "file:///workspace",
-    "capabilities": { ... }
+  if (!hasAcceptedTerms) {
+    return <TermsOfService onAccept={handleAcceptTerms} />;
   }
-}`;
 
   return (
-    <div className="min-h-screen bg-[#E4E3E0] text-[#141414] font-sans selection:bg-zinc-900 selection:text-white">
-      {/* Header */}
-      <header className="border-b border-[#141414] p-6 flex items-center justify-between">
+      <div 
+          className={`h-screen w-screen flex flex-col overflow-hidden relative transition-colors duration-200 ${
+          themeMode === 'dark'
+            ? 'bg-[#1e1e1e] text-[#cccccc]'
+            : 'bg-white text-gray-800'
+        }`}
+        style={{
+            '--vscode-accent': theme.accent,
+            '--vscode-border': theme.border,
+        } as React.CSSProperties}
+    >
+      <div className="neural-bg" />
+      <CommandPalette 
+        isOpen={isCmdPaletteOpen} 
+        onClose={() => setIsCmdPaletteOpen(false)}
+        files={fileSystem}
+        onSelectFile={handleSelectFile}
+        onSwitchPersona={(p) => setChatPersona(p)}
+        onAction={handleCmdAction}
+        onSwitchKeymap={(keymap) => {
+          setEditorKeymap(keymap);
+          notificationService.add('Keymap Switched', `Editor keymap set to ${keymap === 'vscode' ? 'VS Code' : 'IntelliJ IDEA'}.`, 'success');
+        }}
+        onExportProject={handleExportProject}
+      />
+    
+      <div className="h-9 bg-[#252526]/80 backdrop-blur-md flex items-center justify-between px-4 text-[11px] font-medium border-b border-[var(--vscode-border)] z-40 select-none">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#141414] text-white flex items-center justify-center rounded-sm">
-            <Layers size={20} />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight uppercase">LSP Server Architect</h1>
-            <p className="text-[10px] font-mono opacity-50 uppercase tracking-widest">Language Server Protocol Explorer v1.0</p>
-          </div>
+          <div className="px-2 py-0.5 rounded-sm text-white font-black text-[10px] tracking-tighter uppercase transition-colors duration-500" style={{ backgroundColor: theme.accent }}>IDE v3.5</div>
+          <span className="opacity-40 tracking-[0.3em] font-bold text-[9px] font-mono uppercase">Neural_Kernel_Armed</span>
         </div>
         <div className="flex items-center gap-4">
-          <div className="flex flex-col items-end">
-            <span className="text-[10px] font-mono opacity-50 uppercase">Server Status</span>
-            <StatusBadge active={status.isInitialized && !status.isShutdown} />
-          </div>
-          <div className="w-px h-8 bg-[#141414]/10" />
-          <button 
-            onClick={() => window.location.reload()}
-            className="p-2 hover:bg-zinc-200 rounded-full transition-colors"
+             <div className="flex items-center gap-1 text-[#888] text-[9px] bg-[#333] px-2 py-0.5 rounded border border-[#444]">
+                <span className="font-bold">Cmd+K</span> to Search
+             </div>
+             <div className="flex items-center gap-1.5 font-mono text-[9px] animate-pulse uppercase tracking-widest" style={{ color: theme.accent }}>
+                <Radio size={10} /> Link Operational
+             </div>
+             <button 
+               onClick={() => setShowHelp(true)}
+               className="p-1 hover:bg-[#3e3e42] rounded text-gray-400 hover:text-white transition-colors"
+               title="Show Help for Current Panel"
+             >
+               <HelpCircle size={14} />
+             </button>
+        </div>
+      </div>
+
+      {showHelp && (
+        <HelpOverlay 
+          panelId={activeTab} 
+          onClose={() => setShowHelp(false)} 
+        />
+      )}
+
+      <div className="flex-grow flex overflow-hidden relative">
+        <ActivityBar activeTab={activeTab} setActiveTab={setActiveTab} enabledTabs={enabledTabs} />
+        
+        {isSidebarOpen && (
+          <div 
+            style={{ width: sidebarWidth }} 
+            className="h-full glass-panel sidebar-responsive flex flex-col border-r border-[#1a1a1a] overflow-hidden relative"
           >
-            <Settings size={18} />
+            {activeTab === 'explorer' && (
+              <FileExplorer 
+                items={fileSystem} 
+                activeFileId={activeFileId} 
+                diagnostics={diagnostics}
+                onSelectFile={handleSelectFile} 
+                onCreateItem={handleCreateItem} 
+                onDeleteItem={handleDeleteItem} 
+                onRenameItem={handleRenameItem} 
+                onUploadAsset={(name, content, parentId) => {
+                  const id = Math.random().toString(36).substr(2, 9);
+                  setFileSystem(prev => [...prev, { id, name, type: 'file', parentId, content, language: 'image' }]);
+                  notificationService.add('Asset Uploaded', `${name} added to workspace.`, 'success');
+                }} 
+                onMoveItem={(itemId, newParentId) => {
+                  setFileSystem(prev => prev.map(item => item.id === itemId ? { ...item, parentId: newParentId } : item));
+                }} 
+                onImportFiles={(importedItems) => {
+                  setFileSystem(prev => [...prev, ...importedItems]);
+                  notificationService.add('Import Success', `${importedItems.length} items imported.`, 'success');
+                }} 
+                onAnalyzeRepo={async () => {
+                  notificationService.add('AI Analysis', 'Scanning repository architecture...', 'ai');
+                  try {
+                    const analysis = await geminiService.generateContent("Analyze this project structure and provide a high-level architecture overview.", 'architect', projectFiles);
+                    notificationService.add('Analysis Complete', 'Architecture overview generated in Memory.', 'success');
+                    memoryService.saveMemory({ category: 'architecture', content: analysis, weight: 'high' });
+                    setActiveTab('memory');
+                  } catch {
+                    notificationService.add('Analysis Failed', 'Could not analyze repository.', 'error');
+                  }
+                }} 
+              />
+            )}
+            {activeTab === 'search' && <SearchPanel files={fileSystem} onSelectMatch={handleSelectFile} />}
+            {activeTab === 'memory' && <MemoryPanel />}
+            {activeTab === 'git' && <GitPanel currentCode={currentFileItem?.content || ''} />}
+            {activeTab === 'problems' && <ProblemsPanel />}
+            {activeTab === 'transcription' && <TranscriptionPanel />}
+            {activeTab === 'dashboard' && <div className="p-4 text-gray-400">Dashboard active in main view.</div>}
+            {activeTab === 'generator' && <div className="p-4 text-gray-400">Generator active in main view.</div>}
+            {activeTab === 'settings' && (
+              <SettingsPanel 
+                enabledTabs={enabledTabs} 
+                setEnabledTabs={setEnabledTabs} 
+                editorKeymap={editorKeymap}
+                setEditorKeymap={setEditorKeymap}
+                onExportProject={handleExportProject}
+              />
+            )}
+            <div onMouseDown={() => { isResizing.current = 'sidebar'; document.body.style.cursor = 'col-resize'; }} className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 group mobile-hide" />
+            
+            {/* Mobile Close Button */}
+            <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden absolute top-2 right-2 p-1 bg-black/20 rounded-full text-white/50 hover:text-white">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        <div className="flex-grow flex flex-col overflow-hidden bg-[#1e1e1e]/90 relative">
+          {/* Mobile Toggles */}
+          <div className="lg:hidden absolute top-12 left-4 z-50 flex gap-2">
+            {!isSidebarOpen && (
+              <button onClick={() => setIsSidebarOpen(true)} className="p-2 bg-[#252526] rounded-md border border-white/10 shadow-xl text-blue-400">
+                <div className="w-4 h-4 bg-blue-400 rounded-sm" />
+              </button>
+            )}
+            {isRightPanelOpen && !isRightPanelVisible && (
+              <button onClick={() => setIsRightPanelVisible(true)} className="p-2 bg-[#252526] rounded-md border border-white/10 shadow-xl text-purple-400">
+                <div className="w-4 h-4 bg-purple-400 rounded-full" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex-grow relative overflow-hidden flex flex-col">
+            {activeTab === 'dashboard' ? (
+              <DashboardView onNavigate={setActiveTab} />
+            ) : activeTab === 'generator' ? (
+              <GeneratorView />
+            ) : isPreviewOpen ? (
+                <NeuralSandbox files={fileSystem} onClose={() => setIsPreviewOpen(false)} />
+            ) : currentFileItem ? (
+              isImageFile ? <ImageViewer 
+                  content={currentFileItem.content || ''} 
+                  fileName={currentFileItem.name} 
+                  fileId={currentFileItem.id}
+                  openFiles={fileSystem.filter(f => openFileIds.includes(f.id))}
+                  activeFileId={activeFileId || ''}
+                  onSelectFile={handleSelectFile}
+                  onCloseFile={handleCloseFile}
+                />
+              : <Editor 
+                  content={currentFileItem.content || ''} 
+                  onChange={updateFileContent} 
+                  fileName={currentFileItem.name} 
+                  fileId={currentFileItem.id} 
+                  remoteCursors={Object.values(remoteCursors).filter(c => c.fileId === currentFileItem.id)} 
+                  openFiles={fileSystem.filter(f => openFileIds.includes(f.id))}
+                  activeFileId={activeFileId || ''}
+                  onSelectFile={handleSelectFile}
+                  onCloseFile={handleCloseFile}
+                  keymap={editorKeymap}
+                  command={editorCommand}
+                />
+            ) : (
+              <ProjectDashboard />
+            )}
+          </div>
+          {isTerminalOpen && (
+            <div style={{ height: terminalHeight }} className="border-t border-[#2b2b2b] relative bg-[#1e1e1e]">
+              <div onMouseDown={() => { isResizing.current = 'terminal'; document.body.style.cursor = 'row-resize'; }} className="absolute top-0 left-0 right-0 h-1.5 cursor-row-resize hover:bg-blue-500/50 transition-colors z-50 mobile-hide" />
+              <Terminal onClose={() => setIsTerminalOpen(false)} files={fileSystem} onCreateFile={handleTerminalCreateFile} onDeleteItem={handleDeleteItem} onCreateFolder={handleTerminalCreateFolder} />
+            </div>
+          )}
+        </div>
+
+        {isRightPanelOpen && isRightPanelVisible && activeTab !== 'dashboard' && activeTab !== 'generator' && (
+          <div 
+            style={{ width: rightPanelWidth, boxShadow: `0 0 30px ${theme.glow}` }} 
+            className="h-full border-l border-[#1a1a1a] z-20 relative glass-panel right-panel-responsive transition-shadow duration-500"
+          >
+             <div onMouseDown={() => { isResizing.current = 'right'; document.body.style.cursor = 'col-resize'; }} className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 transition-colors z-50 mobile-hide" />
+             
+             {/* Mobile Close Button */}
+             <button onClick={() => setIsRightPanelVisible(false)} className="lg:hidden absolute top-2 left-2 p-1 bg-black/20 rounded-full text-white/50 hover:text-white z-50">
+               <X size={16} />
+             </button>
+
+             {activeTab === 'ai' && <ChatPanel projectFiles={projectFiles} onApplyCode={handleApplyCode} messages={chatMessages} setMessages={setChatMessages} persona={chatPersona} setPersona={setChatPersona} mode={chatMode} setMode={setChatMode} isThinking={chatIsThinking} setIsThinking={setChatIsThinking} input={chatInput} setInput={setChatInput} />}
+             {activeTab === 'web' && <WebSearchPanel />}
+             {activeTab === 'voice' && <VoiceKernel persona={chatPersona} onCommand={handleVoiceCommand} />}
+             {activeTab === 'image' && <ImageEditorPanel />}
+             {activeTab === 'army' && <OneManArmyPanel files={fileSystem} onCreateFile={handleArmyCreateFile} onRefreshExplorer={() => {}} />}
+             {activeTab === 'root_army' && <RootArmyPanel files={fileSystem} onCreateFile={handleArmyCreateFile} onRefreshExplorer={() => {}} currentPersona={chatPersona} />}
+             {activeTab === 'business' && <BusinessSuite />}
+             {activeTab === 'knowledge_nexus' && <KnowledgeNexus files={fileSystem} onSelectFile={handleSelectFile} onCreateFile={handleArmyCreateFile} />}
+             {activeTab === 'orchestration' && <OrchestrationPanel />}
+             {activeTab === 'war_room' && <WarRoomPanel />}
+             {activeTab === 'marketing' && <MarketingPanel />}
+             {activeTab === 'blueprint' && <BlueprintPanel />}
+             {activeTab === 'boardroom' && <BoardroomPanel />}
+             {activeTab === 'auditor' && <KernelAuditor persona={chatPersona} />}
+             { activeTab === 'lsp_inspector' && <LspInspectorPanel /> }
+          </div>
+        )}
+      </div>
+
+      <div className="h-6 flex items-center justify-between px-3 status-bar-blur text-white/90 z-50 select-none font-bold text-[9px] uppercase tracking-widest transition-colors duration-500" style={{ borderTop: `1px solid ${theme.border}` }}>
+        <div className="flex items-center gap-4">
+          <button onClick={() => setIsTerminalOpen(!isTerminalOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><TermIcon size={12} /> TERMINAL</button>
+          <button onClick={() => setIsPreviewOpen(!isPreviewOpen)} className="flex items-center gap-1.5 hover:text-white transition-colors"><Monitor size={12} /> {isPreviewOpen ? 'EDITOR' : 'SANDBOX'}</button>
+          <button onClick={toggleTheme} className="flex items-center gap-1.5 hover:text-white transition-colors">
+            {themeMode === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
+            {themeMode === 'dark' ? 'LIGHT' : 'DARK'} MODE
           </button>
         </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* Left Column: Core Components */}
-        <div className="lg:col-span-4 space-y-8">
-          <section>
-            <h2 className="font-serif italic text-sm uppercase opacity-50 mb-4 tracking-widest">01 / Core Components</h2>
-            <div className="space-y-4">
-              {[
-                { icon: ArrowRightLeft, title: "Transport Layer", desc: "JSON-RPC over StdIn/StdOut or WebSockets." },
-                { icon: Cpu, title: "JSON-RPC Handler", desc: "Parses messages and routes to handlers." },
-                { icon: Activity, title: "Lifecycle Manager", desc: "Handles init, shutdown, and exit states." },
-                { icon: Code2, title: "Language Logic", desc: "The actual AST parsing and analysis engine." }
-              ].map((item, i) => (
-                <div key={i} className="group flex gap-4 p-4 border border-[#141414]/10 rounded-lg hover:bg-white transition-all cursor-default">
-                  <div className="w-10 h-10 rounded bg-[#141414]/5 flex items-center justify-center group-hover:bg-[#141414] group-hover:text-white transition-colors">
-                    <item.icon size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-tight">{item.title}</h3>
-                    <p className="text-xs opacity-60 leading-relaxed">{item.desc}</p>
-                  </div>
-                </div>
-              ))}
+        <div className="flex items-center gap-4 font-mono">
+            <div className="flex items-center gap-2" style={{ color: theme.accent }}>
+                <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> KERNEL_ENGAGED
             </div>
-          </section>
-
-          <section className="p-6 bg-[#141414] text-white rounded-xl space-y-4">
-            <div className="flex items-center gap-2">
-              <Terminal size={16} className="text-emerald-400" />
-              <h3 className="text-[11px] font-mono uppercase tracking-widest">Interactive Console</h3>
-            </div>
-            <div className="space-y-2 h-48 overflow-y-auto font-mono text-[10px] scrollbar-hide">
-              {logs.length === 0 && <p className="opacity-30 italic">No activity recorded...</p>}
-              {logs.map((log) => (
-                <div key={log.id} className={cn(
-                  "flex gap-2 p-1.5 rounded",
-                  log.type === 'client' ? "bg-blue-500/10 text-blue-300" : "bg-emerald-500/10 text-emerald-300"
-                )}>
-                  <span className="opacity-50">[{log.type.toUpperCase()}]</span>
-                  <span>{log.msg}</span>
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <button 
-                disabled={status.isInitialized || loading}
-                onClick={handleInitialize}
-                className="flex items-center justify-center gap-2 py-2 px-4 bg-white text-black text-[10px] font-bold uppercase rounded hover:bg-emerald-400 transition-colors disabled:opacity-30 disabled:hover:bg-white"
-              >
-                <Play size={12} /> Initialize
-              </button>
-              <button 
-                disabled={!status.isInitialized || status.isShutdown || loading}
-                onClick={handleShutdown}
-                className="flex items-center justify-center gap-2 py-2 px-4 border border-white/20 text-white text-[10px] font-bold uppercase rounded hover:bg-red-500 hover:border-red-500 transition-colors disabled:opacity-30"
-              >
-                <Power size={12} /> Shutdown
-              </button>
-            </div>
-          </section>
+            <div className="opacity-40">{chatPersona.toUpperCase()}_MODE</div>
         </div>
+      </div>
 
-        {/* Right Column: Code & Flow */}
-        <div className="lg:col-span-8 space-y-8">
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <h2 className="font-serif italic text-sm uppercase opacity-50 tracking-widest">02 / Client Request</h2>
-              <CodeBlock code={clientCode} title="initialize.json" />
-            </div>
-            <div className="space-y-4">
-              <h2 className="font-serif italic text-sm uppercase opacity-50 tracking-widest">03 / Server Implementation</h2>
-              <CodeBlock code={serverCode} title="server.ts" />
-            </div>
-          </section>
-
-          <section className="bg-white border border-[#141414]/10 rounded-xl p-8">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-lg font-bold uppercase tracking-tight">Lifecycle Flow</h2>
-                <p className="text-xs opacity-50">Visualizing the initialization and shutdown handshake.</p>
-              </div>
-              <div className="flex gap-4">
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase">
-                  <div className="w-2 h-2 rounded-full bg-blue-500" /> Client
-                </div>
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" /> Server
-                </div>
-              </div>
-            </div>
-
-            <div className="relative py-12 px-4">
-              {/* Vertical Line */}
-              <div className="absolute left-1/2 top-0 bottom-0 w-px bg-zinc-200 -translate-x-1/2" />
-              
-              <div className="space-y-12 relative">
-                {/* Step 1 */}
-                <div className="flex items-center justify-between">
-                  <div className="w-5/12 text-right">
-                    <div className={cn(
-                      "inline-block p-3 rounded-lg border transition-all",
-                      status.isInitialized ? "bg-blue-50 border-blue-200" : "bg-zinc-50 border-zinc-100 opacity-50"
-                    )}>
-                      <p className="text-[10px] font-bold uppercase mb-1">Initialize Request</p>
-                      <p className="text-[9px] opacity-60">Client sends capabilities & root URI</p>
+      {/* Real-time Notifications Container */}
+      <div className="fixed bottom-10 right-10 z-[100] flex flex-col gap-3 max-w-sm pointer-events-none">
+         {notifications.map(notif => (
+             <div 
+                key={notif.id} 
+                className={`pointer-events-auto bg-[#252526] border-l-4 rounded shadow-2xl p-3 flex gap-3 items-start animate-in slide-in-from-right-10 fade-in duration-300 ${
+                    notif.type === 'error' ? 'border-red-500' :
+                    notif.type === 'warning' ? 'border-orange-500' :
+                    notif.type === 'success' ? 'border-emerald-500' :
+                    notif.type === 'ai' ? 'border-purple-500' : 'border-blue-500'
+                }`}
+             >
+                <div className="mt-0.5">{getNotifyIcon(notif.type)}</div>
+                <div className="flex-grow">
+                    <div className="flex justify-between items-start">
+                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider">{notif.title}</h4>
+                        <button onClick={() => notificationService.remove(notif.id)} className="text-[#666] hover:text-white"><X size={12} /></button>
                     </div>
-                  </div>
-                  <div className={cn(
-                    "w-8 h-8 rounded-full border-2 flex items-center justify-center z-10 transition-colors",
-                    status.isInitialized ? "bg-blue-500 border-blue-200 text-white" : "bg-white border-zinc-200 text-zinc-300"
-                  )}>
-                    <CheckCircle2 size={14} />
-                  </div>
-                  <div className="w-5/12" />
+                    <p className="text-[11px] text-[#ccc] leading-snug mt-1">{notif.message}</p>
+                    {notif.action && (
+                        <button 
+                            onClick={() => { notif.action?.(); notificationService.remove(notif.id); }}
+                            className="mt-2 text-[10px] font-bold bg-[#333] hover:bg-[#444] px-2 py-1 rounded text-white transition-colors uppercase"
+                        >
+                            {notif.actionLabel || 'Execute'}
+                        </button>
+                    )}
                 </div>
-
-                {/* Step 2 */}
-                <div className="flex items-center justify-between">
-                  <div className="w-5/12" />
-                  <div className={cn(
-                    "w-8 h-8 rounded-full border-2 flex items-center justify-center z-10 transition-colors",
-                    status.isInitialized ? "bg-emerald-500 border-emerald-200 text-white" : "bg-white border-zinc-200 text-zinc-300"
-                  )}>
-                    <CheckCircle2 size={14} />
-                  </div>
-                  <div className="w-5/12 text-left">
-                    <div className={cn(
-                      "inline-block p-3 rounded-lg border transition-all",
-                      status.isInitialized ? "bg-emerald-50 border-emerald-200" : "bg-zinc-50 border-zinc-100 opacity-50"
-                    )}>
-                      <p className="text-[10px] font-bold uppercase mb-1">Initialize Response</p>
-                      <p className="text-[9px] opacity-60">Server returns its own capabilities</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Step 3 */}
-                <div className="flex items-center justify-between">
-                  <div className="w-5/12 text-right">
-                    <div className={cn(
-                      "inline-block p-3 rounded-lg border transition-all",
-                      status.isShutdown ? "bg-blue-50 border-blue-200" : "bg-zinc-50 border-zinc-100 opacity-50"
-                    )}>
-                      <p className="text-[10px] font-bold uppercase mb-1">Shutdown Request</p>
-                      <p className="text-[9px] opacity-60">Client asks server to stop processing</p>
-                    </div>
-                  </div>
-                  <div className={cn(
-                    "w-8 h-8 rounded-full border-2 flex items-center justify-center z-10 transition-colors",
-                    status.isShutdown ? "bg-blue-500 border-blue-200 text-white" : "bg-white border-zinc-200 text-zinc-300"
-                  )}>
-                    <CheckCircle2 size={14} />
-                  </div>
-                  <div className="w-5/12" />
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="mt-12 border-t border-[#141414] p-6 text-center">
-        <p className="text-[10px] font-mono opacity-40 uppercase tracking-widest">
-          Built for Technical Education • Protocol Version 3.17
-        </p>
-      </footer>
+             </div>
+         ))}
+      </div>
     </div>
   );
-}
+};
+
+export default App;

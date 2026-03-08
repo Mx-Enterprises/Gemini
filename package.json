@@ -1,18 +1,101 @@
 {
   "name": "gemini-studio-code",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
+  "displayName": "Gemini Studio Code",
+  "description": "A basic VS Code extension structure generator.",
+  "version": "0.0.1",
+  "publisher": "vscode-samples",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:gemini-studio-code.helloWorld",
+    "onCommand:gemini-studio-code.askGemini",
+    "onLanguage:typescript",
+    "onLanguage:javascript",
+    "onLanguage:python"
+  ],
+  "main": "./out/extension.js",
+  "icon": "images/icon.svg",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gemini-studio-code.helloWorld",
+        "title": "Hello World"
+      },
+      {
+        "command": "gemini-studio-code.askGemini",
+        "title": "Ask Gemini"
+      },
+      {
+        "command": "gemini-studio-code.explainCode",
+        "title": "Gemini: Explain Code"
+      },
+      {
+        "command": "gemini-studio-code.generateTests",
+        "title": "Gemini: Generate Tests"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "gemini-studio-code.askGemini",
+          "group": "1_modification"
+        },
+        {
+          "command": "gemini-studio-code.explainCode",
+          "group": "1_modification"
+        },
+        {
+          "command": "gemini-studio-code.generateTests",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Gemini Studio Code",
+      "properties": {
+        "geminiStudioCode.enableThinking": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Gemini thinking mode for complex queries."
+        },
+        "geminiStudioCode.model": {
+          "type": "string",
+          "default": "gemini-3.1-pro-preview",
+          "enum": [
+            "gemini-3.1-pro-preview",
+            "gemini-3-flash-preview",
+            "gemini-3.1-flash-lite-preview"
+          ],
+          "description": "Select the Gemini model to use."
+        },
+        "geminiStudioCode.enableTTS": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Text-to-Speech responses."
+        }
+      }
+    }
+  },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./tsconfig.extension.json",
+    "watch": "tsc -watch -p ./tsconfig.extension.json",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "node ./out/test/runTest.js",
     "dev": "tsx server.ts",
     "build": "vite build",
-    "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@google/genai": "^1.40.0",
     "@monaco-editor/react": "^4.7.0",
     "clsx": "^2.1.1",
+    "d3": "^7.9.0",
     "express": "^5.2.1",
     "framer-motion": "^12.34.3",
     "jszip": "^3.10.1",
@@ -20,6 +103,7 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^9.0.0",
+    "react-syntax-highlighter": "^16.1.1",
     "remark-gfm": "^4.0.0",
     "tailwind-merge": "^3.5.0",
     "tailwindcss": "^4.2.1",
@@ -28,13 +112,22 @@
     "ws": "^8.19.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.2.1",
+    "@types/d3": "^7.4.3",
     "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
+    "@types/react-syntax-highlighter": "^15.5.13",
+    "@types/vscode": "^1.109.0",
     "@types/ws": "^8.18.1",
+    "@typescript-eslint/eslint-plugin": "^8.56.1",
+    "@typescript-eslint/parser": "^8.56.1",
     "@vitejs/plugin-react": "^5.1.4",
+    "eslint": "^10.0.2",
+    "globals": "^17.4.0",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
+    "typescript-eslint": "^8.56.1",
     "vite": "^6.2.0"
   }
 }

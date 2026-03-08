@@ -1,6 +1,8 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+let apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || "";
+if (apiKey === "undefined") apiKey = "";
+const ai = new GoogleGenAI({ apiKey });
 
 export interface CompletionSuggestion {
   text: string;
