@@ -1,8 +1,8 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Message, ChatPersona, File } from '../types';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Send, Sparkles, Bot, User, BrainCircuit, ChevronDown, Copy, Play } from 'lucide-react';
+import { Send, Sparkles, Bot, User, BrainCircuit, ChevronDown, Copy, Play, Mic, MicOff } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
 
 const PERSONAS: Record<ChatPersona, { name: string; description: string }> = {
@@ -34,10 +34,19 @@ interface ChatPanelProps {
 
 export default function ChatPanel({ messages, setMessages, input, setInput, setIsThinking, isThinking, persona, setPersona, projectFiles, onApplyCode }: ChatPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [isLiveSessionActive, setIsLiveSessionActive] = useState(false);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking]);
+
+  useEffect(() => {
+    return () => {
+      if (isLiveSessionActive) {
+        geminiService.stopLiveSession();
+      }
+    };
+  }, [isLiveSessionActive]);
 
   const handleSend = async () => {
     if (!input.trim()) return;
@@ -73,6 +82,58 @@ export default function ChatPanel({ messages, setMessages, input, setInput, setI
       }]);
     } finally {
       setIsThinking(false);
+    }
+  };
+
+  const toggleLiveSession = async () => {
+    if (isLiveSessionActive) {
+      geminiService.stopLiveSession();
+      setIsLiveSessionActive(false);
+    } else {
+      try {
+        setIsLiveSessionActive(true);
+        await geminiService.startLiveSession(
+          persona,
+          (msg) => {
+            setMessages(prev => {
+              // Append to the last message if it's from the assistant and within a short timeframe, otherwise create new
+              const lastMessage = prev[prev.length - 1];
+              if (lastMessage && lastMessage.role === 'assistant' && Date.now() - lastMessage.timestamp < 5000) {
+                const newMessages = [...prev];
+                newMessages[newMessages.length - 1] = {
+                  ...lastMessage,
+                  content: lastMessage.content + " " + msg,
+                  timestamp: Date.now()
+                };
+                return newMessages;
+              } else {
+                return [...prev, {
+                  role: 'assistant',
+                  content: msg,
+                  timestamp: Date.now(),
+                  id: Date.now().toString()
+                }];
+              }
+            });
+          },
+          (err) => {
+            console.error("Live session error:", err);
+            setIsLiveSessionActive(false);
+          },
+          () => {
+            setIsLiveSessionActive(false);
+          }
+        );
+      } catch (error) {
+        console.error("Failed to start live session:", error);
+        setIsLiveSessionActive(false);
+        setMessages(prev => [...prev, { 
+          role: 'assistant', 
+          content: "Failed to start voice session. Please check your microphone permissions and API key.", 
+          timestamp: Date.now(), 
+          id: Date.now().toString() 
+        }]);
+      }
     }
   };
 
@@ -185,17 +246,30 @@ export default function ChatPanel({ messages, setMessages, input, setInput, setI
                 handleSend();
               }
             }}
-            className="w-full bg-[#2b2b2b] border border-[#3e3e42] rounded-lg p-3 pr-12 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none custom-scrollbar"
+            className="w-full bg-[#2b2b2b] border border-[#3e3e42] rounded-lg p-3 pr-20 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none custom-scrollbar"
             placeholder="Ask Gemini..." 
             rows={3}
           />
-          <button 
-            onClick={handleSend}
-            disabled={!input.trim() || isThinking}
-            className="absolute right-2 bottom-2 p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            <Send size={16} />
-          </button>
+          <div className="absolute right-2 bottom-2 flex items-center gap-1">
+            <button
+              onClick={toggleLiveSession}
+              className={`p-2 rounded-md transition-colors ${
+                isLiveSessionActive 
+                  ? 'bg-red-600 hover:bg-red-500 text-white animate-pulse' 
+                  : 'bg-[#3e3e42] hover:bg-[#4e4e52] text-gray-300'
+              }`}
+              title={isLiveSessionActive ? "Stop Voice Session" : "Start Voice Session"}
+            >
+              {isLiveSessionActive ? <MicOff size={16} /> : <Mic size={16} />}
+            </button>
+            <button 
+              onClick={handleSend}
+              disabled={!input.trim() || isThinking}
+              className="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              <Send size={16} />
+            </button>
+          </div>
         </div>
         <div className="mt-2 flex justify-between items-center text-[10px] text-gray-500">
           <span>Gemini 3.1 Pro Preview</span>

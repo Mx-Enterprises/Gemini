@@ -33,6 +33,21 @@ interface FileItem extends FileSystemItem {
 
 type PaletteItem = FileItem | CommandItem;
 
+const fuzzyMatch = (pattern: string, str: string) => {
+  if (!pattern) return true;
+  pattern = pattern.toLowerCase();
+  str = str.toLowerCase();
+  let patternIdx = 0;
+  let strIdx = 0;
+  while (patternIdx < pattern.length && strIdx < str.length) {
+    if (pattern[patternIdx] === str[strIdx]) {
+      patternIdx++;
+    }
+    strIdx++;
+  }
+  return patternIdx === pattern.length;
+};
+
 export default function CommandPalette({ isOpen, onClose, files, onSelectFile, onAction, onSwitchPersona, onSwitchKeymap, onExportProject, onInsertSnippet }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -47,7 +62,7 @@ export default function CommandPalette({ isOpen, onClose, files, onSelectFile, o
   if (!isOpen) return null;
 
   const filteredFiles: FileItem[] = files
-    .filter(f => f.name.toLowerCase().includes(query.toLowerCase()) && f.type === 'file')
+    .filter(f => fuzzyMatch(query, f.name) && f.type === 'file')
     .map(f => ({ ...f, type: 'file' as const }));
   
   const commands: CommandItem[] = [
@@ -79,7 +94,7 @@ export default function CommandPalette({ isOpen, onClose, files, onSelectFile, o
     { id: 'snip_console_log', label: 'Insert Snippet: console.log', action: 'insert_snippet', icon: Code, type: 'command', snippet: 'console-log' },
     { id: 'snip_try_catch', label: 'Insert Snippet: try-catch', action: 'insert_snippet', icon: Code, type: 'command', snippet: 'try-catch' },
     { id: 'snip_async_fn', label: 'Insert Snippet: Async Function', action: 'insert_snippet', icon: Code, type: 'command', snippet: 'async-function' },
-  ].filter(c => c.label.toLowerCase().includes(query.toLowerCase()));
+  ].filter(c => fuzzyMatch(query, c.label));
 
   const allItems: PaletteItem[] = [...filteredFiles, ...commands];
 

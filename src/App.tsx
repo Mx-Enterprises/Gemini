@@ -35,7 +35,7 @@ import { TermsOfService } from './components/TermsOfService';
 import { SidebarTab, FileSystemItem, File, Message, ChatPersona, Notification, RemoteCursor, EditorKeymap, VoiceCommand, EditorCommand } from './types';
 import { lspService, Diagnostic } from './services/lspService';
 import { HelpOverlay } from './components/HelpOverlay';
-import { Terminal as TermIcon, Monitor, Radio, X, HelpCircle, Sun, Moon, AlertTriangle } from 'lucide-react';
+import { Terminal as TermIcon, Monitor, Radio, X, HelpCircle, Sun, Moon, AlertTriangle, AlertOctagon } from 'lucide-react';
 import { memoryService } from './services/memoryService';
 import { loggerService } from './services/loggerService';
 import { notificationService } from './services/notificationService';

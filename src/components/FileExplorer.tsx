@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FileSystemItem } from '../types';
-import { ChevronRight, ChevronDown, File as FileIcon, Folder, FolderPlus, FilePlus, Trash2, Edit2, Upload, Activity } from 'lucide-react';
+import { ChevronRight, ChevronDown, File as FileIcon, Folder, FolderPlus, FilePlus, Trash2, Edit2 } from 'lucide-react';
 
 interface FileExplorerProps {
   items: FileSystemItem[];
@@ -53,6 +53,24 @@ const FileTreeItem = ({
   const isExpanded = expandedFolders.has(item.id);
   const children = files.filter(f => f.parentId === item.id);
   const diagnosticCount = diagnostics?.[item.id] || 0;
+
+  const handleUploadAsset = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.onchange = (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const content = event.target?.result as string;
+          onUploadAsset(file.name, content, item.id);
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+    input.click();
+    setShowContextMenu(null);
+  };
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('itemId', item.id);
@@ -215,25 +233,7 @@ const FileTreeItem = ({
                         </div>
                         <div 
                             className="px-3 py-1 hover:bg-[#094771] cursor-pointer text-xs text-white"
-                            onClick={() => { 
-                                // Trigger asset upload
-                                const input = document.createElement('input');
-                                input.type = 'file';
-                                input.accept = 'image/*';
-                                input.onchange = (e) => {
-                                    const file = (e.target as HTMLInputElement).files?.[0];
-                                    if (file) {
-                                        const reader = new FileReader();
-                                        reader.onload = (e) => {
-                                            const content = e.target?.result as string;
-                                            onUploadAsset(file.name, content, item.id);
-                                        };
-                                        reader.readAsDataURL(file);
-                                    }
-                                };
-                                input.click();
-                                setShowContextMenu(null); 
-                            }}
+                            onClick={handleUploadAsset}
                         >
                             Upload Asset
                         </div>
@@ -265,7 +265,7 @@ const FileTreeItem = ({
   );
 };
 
-export default function FileExplorer({ items, activeFileId, diagnostics, onSelectFile, onCreateItem, onDeleteItem, onRenameItem, onUploadAsset, onMoveItem, onImportFiles, onAnalyzeRepo }: FileExplorerProps) {
+export default function FileExplorer({ items, activeFileId, diagnostics, onSelectFile, onCreateItem, onDeleteItem, onRenameItem, onMoveItem, onUploadAsset }: FileExplorerProps) {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(['root_src']));
 
   const toggleFolder = (id: string) => {
@@ -289,43 +289,13 @@ export default function FileExplorer({ items, activeFileId, diagnostics, onSelec
     }
   };
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const newItems: FileSystemItem[] = [];
-    Array.from(files).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target?.result as string;
-        newItems.push({
-          id: Math.random().toString(36).substr(2, 9),
-          name: file.name,
-          type: 'file',
-          parentId: null, // Import to root for now
-          content,
-          language: file.name.split('.').pop() || 'txt',
-          gitStatus: 'untracked'
-        });
-        
-        if (newItems.length === files.length) {
-          onImportFiles(newItems);
-        }
-      };
-      reader.readAsText(file);
-    });
-  };
-
   return (
     <div className="h-full flex flex-col text-sm bg-[#1e1e1e] border-r border-[#2b2b2b]" onDragOver={(e) => e.preventDefault()} onDrop={handleDropOnRoot}>
       <div className="p-3 font-bold text-xs tracking-widest text-[#888] flex justify-between items-center border-b border-[#2b2b2b] bg-[#252526]">
         <span>EXPLORER</span>
         <div className="flex gap-1">
-          <button onClick={onAnalyzeRepo} className="p-1 hover:bg-[#3e3e42] rounded text-gray-400 hover:text-white" title="Analyze Repo"><Activity size={14} /></button>
-          <button onClick={() => document.getElementById('file-import')?.click()} className="p-1 hover:bg-[#3e3e42] rounded text-gray-400 hover:text-white" title="Import Files"><Upload size={14} /></button>
           <button onClick={() => onCreateItem('file', null)} className="p-1 hover:bg-[#3e3e42] rounded text-gray-400 hover:text-white" title="New File"><FilePlus size={14} /></button>
           <button onClick={() => onCreateItem('folder', null)} className="p-1 hover:bg-[#3e3e42] rounded text-gray-400 hover:text-white" title="New Folder"><FolderPlus size={14} /></button>
-          <input type="file" id="file-import" multiple className="hidden" onChange={handleImport} />
         </div>
       </div>
       <div className="flex-1 overflow-y-auto py-2 custom-scrollbar">
